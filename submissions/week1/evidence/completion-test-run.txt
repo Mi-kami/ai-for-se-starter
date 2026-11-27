@@ -1,0 +1,6 @@
+
+tests/test_payments.py::test_fee_accepts_a_lower_case_currency_code PASSED [100%]
+
+====================== 1 passed, 11 deselected in 9.51s =======================
+..........................................                               [100%]
+42 passed in 11.63s

@@ -1,0 +1,23 @@
+$ uvicorn src.main:app --port 8000   (server log)
+INFO:     Started server process [23948]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:59835 - "GET /health HTTP/1.1" 200 OK
+
+$ curl http://127.0.0.1:8000/health
+{"status":"ok","validators":["required-fields","non-empty-lines"]}
+
+$ curl http://127.0.0.1:8000/openapi.json  (endpoint list)
+GET /users/{user_id}
+GET /users
+POST /users
+PUT /users/{user_id}/tier
+GET /orders/{order_id}
+GET /orders
+POST /orders
+POST /orders/{order_id}/cancel
+GET /health
+
+$ curl -X POST http://127.0.0.1:8000/orders  (quantity 50 @ 10.00)
+{"id":"ord_ecdcb21b13ff","customer_id":"c_1","currency":"GBP","status":"pending","lines":[],"total":"475.00","placed_at":"2026-11-27T12:02:03.207187Z"}

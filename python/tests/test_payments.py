@@ -24,6 +24,10 @@ def test_sek_is_supported():
     assert gateway_fee(Decimal("100.00"), "SEK") == Decimal("3.95")
 
 
+def test_fee_accepts_a_lower_case_currency_code():
+    assert gateway_fee(Decimal("100.00"), "usd") == Decimal("1.75")
+
+
 def test_net_is_amount_less_fee():
     assert gateway_net(Decimal("100.00"), "GBP") == Decimal("98.35")
 
