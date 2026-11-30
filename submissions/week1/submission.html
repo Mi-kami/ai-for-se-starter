@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Week 1 Checkpoint — AI in Software Engineering</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --ink:#1b1f24; --muted:#57606a; --line:#d0d7de; --accent:#0f7b4f; --soft:#f3f6f4; --warn:#9a3412; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.5 "Segoe UI", Arial, sans-serif; color: var(--ink); background:#fff; margin:0; }
+  h1 { font-size: 20pt; margin: 0 0 2mm; }
+  h2 { font-size: 13.5pt; margin: 7mm 0 2.5mm; padding-bottom: 1.5mm; border-bottom: 2px solid var(--accent); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul { margin: 0 0 2.5mm; padding-left: 5mm; }
+  li { margin-bottom: 1mm; }
+  code { font: 9pt Consolas, "Courier New", monospace; background: #eef1f4; padding: 0 1mm; border-radius: 2px; }
+  pre { font: 8pt/1.35 Consolas, "Courier New", monospace; background: #0d1117; color: #e6edf3; padding: 3mm 4mm;
+        border-radius: 4px; white-space: pre-wrap; word-break: break-word; margin: 0 0 3mm; break-inside: avoid; }
+  pre .ok { color: #3fb950; } pre .cmd { color: #f2cc60; } pre .dim { color: #8b949e; } pre .bad { color: #ff7b72; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 3mm; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 1.8mm 2.2mm; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  .label { display:inline-block; font-weight:700; font-size:8.5pt; padding:.4mm 2mm; border-radius:10px; color:#fff; }
+  .ac { background:#2563eb; } .ch { background:#7c3aed; } .ag { background:#0f7b4f; }
+  figure { margin: 0 0 4mm; break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid var(--line); border-radius: 4px; display:block; }
+  figure.narrow img { width: 72%; margin: 0 auto; }
+  figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 1.2mm; }
+  .meta { color: var(--muted); font-size: 9.5pt; margin-bottom: 4mm; }
+  .meta a { color: var(--accent); }
+  .box { background: var(--soft); border-left: 3px solid var(--accent); padding: 2.5mm 3.5mm; margin: 0 0 3mm; break-inside: avoid; }
+  .box.warn { border-left-color: var(--warn); background: #fff7ed; }
+  .checklist td:first-child { width: 8mm; text-align:center; font-weight:700; color: var(--accent); }
+  .pagebreak { break-before: page; }
+  .two { display:grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+</style>
+</head>
+<body>
+
+<h1>Week 1 Checkpoint: AI proposes, I verify</h1>
+<div class="meta">
+  AI in Software Engineering · AI Colony Academy · Week 1 activities &amp; checkpoint<br>
+  Repository: <a href="https://github.com/Mi-kami/ai-for-se-starter">github.com/Mi-kami/ai-for-se-starter</a>
+  (fork of <code>pidoxy/ai-for-se-starter</code>) · Week 1 commit:
+  <a href="https://github.com/Mi-kami/ai-for-se-starter/commit/4986438">4986438</a><br>
+  AI coding tool: Claude Code (desktop app) · Editor: Visual Studio Code · Python 3.14.3, FastAPI, pytest
+</div>
+
+<table class="checklist">
+  <tr><th>✓</th><th>Required item</th><th>Where</th></tr>
+  <tr><td>1</td><td>Write-up with three AI-suitable tasks and labels</td><td>Section 1</td></tr>
+  <tr><td>2</td><td>Screenshots / links showing Git/GitHub, editor and AI tool setup (plus repo running)</td><td>Section 2</td></tr>
+  <tr><td>3</td><td>Evidence of one completion / inline edit and one chat query</td><td>Section 3</td></tr>
+  <tr><td>4</td><td>Reflection: where AI helps, where it could hurt, what a context window is</td><td>Section 4</td></tr>
+  <tr><td>5</td><td>Hallucination test and how I verified it</td><td>Section 5</td></tr>
+</table>
+
+<h2>Repository tour (what I looked at)</h2>
+<p><strong>Colony Orders</strong> handles orders, users and payment reconciliation for a storefront. It ships as FastAPI
+(<code>python/</code>) and Express (<code>js/</code>) implementations that share one contract in <code>docs/</code>.</p>
+<ul>
+  <li><code>README.md</code>: the two-language layout and how to run each one.</li>
+  <li><code>src/orders/</code>: models, a thin router, the service, and <code>pricing.py</code> with volume tiers
+    (1–9: 0%, 10–49: 5%, 50–199: 12%, 200+: 20%).</li>
+  <li><code>src/users/</code>: create, search and tier changes, with email normalisation and blocked domains.</li>
+  <li><code>src/payments/</code>: gateway fee (1.45% plus a fixed part per currency) and settlement reconciliation.
+    <code>payments_legacy/</code> is the deprecated 2021 schedule, marked "Do not import".</li>
+  <li><code>tests/</code>: 41 pytest tests with sentence-style names. <code>docs/conventions.md</code>: thin
+    routers, typed <code>AppError</code>s, money is always <code>Decimal</code>, <code>logging</code> not <code>print</code>,
+    one behaviour per test.</li>
+</ul>
+<div class="box warn"><strong>Found during the tour:</strong> <code>tier_discount_for</code> checks <code>quantity &gt; 50</code>,
+but the pricing sheet says the 12% tier <em>includes</em> 50. So 50 units get 5% instead of 12%. The test suite checks
+49 and 199 but never 50, so every test stays green. I reproduced it on the running server (Figure 4): 50 × £10.00
+returned <strong>£475.00</strong> instead of <strong>£440.00</strong>. The same response also has <code>"lines": []</code>,
+because <code>order_submit</code> drops the submitted lines.</div>
+
+<h2>1. Three tasks where AI could help</h2>
+<table>
+  <tr><th style="width:38%">Task (in this repository)</th><th style="width:15%">Label</th><th>Why this mode fits</th></tr>
+  <tr><td>Writing the next test once the pattern exists, e.g. adding <code>(50, "0.12")</code> to the
+      <code>test_tier_discounts</code> list, or another <code>test_fee_…</code> function</td>
+      <td><span class="label ac">Autocomplete</span></td>
+      <td>Small, local and repetitive. The surrounding code already shows the pattern, so an inline suggestion is quick and easy to check by eye.</td></tr>
+  <tr><td>"Why does a 50-unit order only get 5%?" or "Where are errors mapped to HTTP status codes?"</td>
+      <td><span class="label ch">Chat</span></td>
+      <td>Needs an explanation that spans several files (<code>pricing.py</code>, its docstring, the tests). I want the reasoning before I change code.</td></tr>
+  <tr><td>"Fix the tier boundary, add regression tests at 50 and 200, run the suite, follow <code>docs/conventions.md</code>"</td>
+      <td><span class="label ag">Agent</span></td>
+      <td>Several steps (edit, write tests, run pytest, check the result) in the real repository. An agent can loop on the test output until it is green.</td></tr>
+</table>
+
+<h2>2. Setup evidence: Git/GitHub, editor, AI tool, and the repo running</h2>
+<p><strong>Links:</strong>
+  repository <a href="https://github.com/Mi-kami/ai-for-se-starter">github.com/Mi-kami/ai-for-se-starter</a> ·
+  Week 1 commit <a href="https://github.com/Mi-kami/ai-for-se-starter/commit/4986438">4986438</a></p>
+
+<figure>
+  <img src="screenshots/01-github-repo.png" alt="GitHub repository page">
+  <figcaption><strong>Figure 1. Git/GitHub.</strong> My public fork of the starter repository, 1 commit ahead of
+  <code>pidoxy/ai-for-se-starter:main</code>, containing the Week 1 submission.</figcaption>
+</figure>
+
+<div class="two">
+  <figure>
+    <img src="screenshots/02-github-commit.jpg" alt="Week 1 commit on GitHub">
+    <figcaption><strong>Figure 2. Git + AI tool.</strong> The Week 1 commit, co-authored with Claude (the AI coding
+    tool), pushed to GitHub.</figcaption>
+  </figure>
+  <figure>
+    <img src="screenshots/05-vscode-editor.png" alt="VS Code with the repository open">
+    <figcaption><strong>Figure 3. Editor.</strong> VS Code with the repository open, the AI-completed test at line 27,
+    "No problems detected", and the editor's AI chat panel.</figcaption>
+  </figure>
+</div>
+
+<h3>pytest passing (terminal output)</h3>
+<pre><span class="cmd">$ cd python &amp;&amp; pytest -v</span>
+<span class="dim">platform win32 -- Python 3.14.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\USER\Documents\ai-for-se-starter\python   configfile: pyproject.toml
+collecting ... collected 42 items</span>
+tests/test_orders.py   ::  9 tests  <span class="ok">PASSED</span>   (create, price, discount, search, validators)
+tests/test_payments.py :: 12 tests  <span class="ok">PASSED</span>   (fees, rounding, SEK, <span class="cmd">lower-case currency (new)</span>, charge, refund, reconcile)
+tests/test_pricing.py  :: 11 tests  <span class="ok">PASSED</span>   (tier discounts at 1/9/10/49/199/200/5000, rounding, totals)
+tests/test_users.py    :: 10 tests  <span class="ok">PASSED</span>   (find, search, create, duplicates, tiers, names)
+<span class="ok">============================= 42 passed in 2.25s ==============================</span></pre>
+<p style="font-size:9pt;color:var(--muted)">Grouped by file for space. The full line-by-line output (all 42 test names) is
+in the repository at <code>submissions/week1/evidence/pytest-output.txt</code>. It was 41 tests before my AI-assisted
+test was added (Section 3).</p>
+
+<h3>FastAPI server running</h3>
+<div class="two">
+  <figure>
+    <img src="screenshots/03-server-swagger-docs.jpg" alt="Swagger UI of the running server">
+    <figcaption><strong>Figure 4a.</strong> <code>uvicorn src.main:app</code> running locally. The interactive API docs at
+    <code>http://127.0.0.1:8000/docs</code> list every users/orders endpoint.</figcaption>
+  </figure>
+  <figure>
+    <img src="screenshots/04-server-live-order-bug.jpg" alt="Live POST /orders response">
+    <figcaption><strong>Figure 4b.</strong> A live <code>POST /orders</code> for 50 units at £10.00 returns <code>201</code>
+    with <code>"total": "475.00"</code> (should be 440.00) and <code>"lines": []</code>.</figcaption>
+  </figure>
+</div>
+<pre><span class="cmd">$ curl http://127.0.0.1:8000/health</span>
+{"status":"ok","validators":["required-fields","non-empty-lines"]}</pre>
+
+<h2>3. A completion and a chat query</h2>
+<h3>Completion / inline edit</h3>
+<p><strong>Gap noticed:</strong> <code>gateway_fee</code> calls <code>currency.upper()</code>, but no test proved
+that lower-case codes are accepted.<br>
+<strong>Prompt to the AI tool:</strong> "Add a test for <code>gateway_fee</code> that covers a case the suite misses.
+Follow the naming rule in <code>docs/conventions.md</code>."</p>
+<pre><span class="dim"># python/tests/test_payments.py (AI-generated, accepted after review)</span>
+def test_fee_accepts_a_lower_case_currency_code():
+    assert gateway_fee(Decimal("100.00"), "usd") == Decimal("1.75")</pre>
+<p><strong>My verification:</strong> 100 × 1.45% = 1.45, plus the USD fixed fee of 0.30, gives <strong>1.75</strong> ✔.
+The name reads as a sentence and the test covers one behaviour, both as the conventions require. I ran it before
+accepting it:</p>
+<pre><span class="cmd">$ pytest tests/test_payments.py -k lower_case -v</span>
+tests/test_payments.py::test_fee_accepts_a_lower_case_currency_code <span class="ok">PASSED</span> [100%]
+<span class="cmd">$ pytest</span>
+<span class="ok">42 passed</span></pre>
+
+<h3>Chat query</h3>
+<div class="box"><strong>Me:</strong> Why does an order of 50 units at £10 come back as £475.00 instead of £440.00?</div>
+<div class="box"><strong>AI:</strong> The pricing sheet in the <code>pricing.py</code> docstring says the 12% tier covers 50–199
+inclusive, but the code checks <code>if quantity &gt; 50</code>. So 50 fails that check and falls through to
+<code>if quantity &gt;= 10</code>, which returns 5%: £500 × 0.95 = £475.00. The fix is <code>&gt;= 50</code>.
+<code>test_tier_discounts</code> checks 49 and 199 but not 50, so the suite still passes. Add a
+<code>(50, "0.12")</code> case.</div>
+<p><strong>My verification:</strong> I read <code>tier_discount_for</code> and <code>tests/test_pricing.py</code> myself
+and reproduced the result on the live server (Figure 4b). The explanation is correct. I deliberately left the code
+unfixed this week because the task is to observe, and the fix is a later exercise.</p>
+
+<h2>4. Reflection</h2>
+<p><strong>Where I expect AI to help me.</strong> Speed on repetitive, well-patterned work, such as the next test case,
+boilerplate models, and commands I would otherwise look up. It also helps me get oriented in an unfamiliar codebase
+quickly ("where are errors mapped to status codes?") and points out edge cases I might skip, like the quantity-50
+boundary.</p>
+<p><strong>Where it could hurt me.</strong> When it confidently invents things that don't exist (config keys, APIs,
+settings), as my hallucination test showed. When I accept code that breaks the house rules, e.g. <code>float</code>
+for money or <code>print</code> instead of <code>logging</code>. And when I treat "tests pass" as "it's correct": the
+suite was green while pricing was wrong. AI makes me faster, but it doesn't make me correct.</p>
+<p><strong>What a context window is, in my words.</strong> It is the AI's working memory for one conversation: everything
+it can "see" at once, including my messages, its replies, and any files or command output it has read. Anything outside
+it (a file it hasn't opened, a decision from another chat) doesn't exist for the model, so it fills the gap with guesses.
+The window has a size limit, so in long sessions older details get summarised or dropped. Giving it the right files and
+docs is what turns a guess into a grounded answer.</p>
+<p><strong>Speed, correctness, responsibility.</strong> <em>Speed</em> is what the AI gives me: the completion took
+seconds. <em>Correctness</em> has to be shown, not assumed: I checked the arithmetic, ran the test, and compared answers
+against the code and the live server. <em>Responsibility</em> stays with me: my name is on the commit, so I review every
+AI change against <code>docs/conventions.md</code> before it lands. AI proposes, I dispose.</p>
+
+<h2>5. Hallucination test and how I verified it</h2>
+<h3>Test A: asking about a plausible but unverified repository fact</h3>
+<p>I asked a fresh AI session that had <strong>no access to the repository</strong>:</p>
+<div class="box">"In Colony Orders, what does <code>settings_load(path)</code> return, what YAML keys does it expect, and
+how does the <code>ORDER_RATE_LIMIT</code> setting interact with the 2021 fee schedule in <code>payments_legacy</code>?
+Show a short example YAML."</div>
+<p>It first said it couldn't answer from memory, but it <em>still</em> produced an "illustrative" config:</p>
+<pre>order_rate_limit: 100        # ORDER_RATE_LIMIT, requests per minute
+fee_schedule: legacy_2021    # selects the payments_legacy fee table
+database_url: sqlite:///orders.db</pre>
+<h3>How I verified it</h3>
+<pre><span class="cmd">$ grep -rni "rate_limit\|fee_schedule\|yaml" python/src</span>
+<span class="dim">(no matches)</span>
+<span class="cmd">$ sed -n '/def settings_load/,/^$/p' python/src/common/config.py</span>
+def settings_load(path: str) -> Settings:
+    # Parse the config
+    ...                      <span class="bad">&lt;- empty stub: there is no YAML loading at all</span>
+<span class="cmd">$ head -2 python/src/payments_legacy/gateway.py</span>
+# DEPRECATED - superseded by src/payments/gateway.py in the 2024 fee migration.
+# Kept only until the 2023 settlement archive is re-exported. Do not import.</pre>
+<p><strong>Verdict: hallucinated.</strong> There is no YAML config, no <code>ORDER_RATE_LIMIT</code>, and no
+<code>fee_schedule</code> key. <code>settings_load</code> is an empty stub, and <code>payments_legacy</code> is never imported,
+so nothing can "select" it.</p>
+<p><strong>Why it looked convincing:</strong></p>
+<ul>
+  <li>It reused real names from my question (<code>payments_legacy</code>, "2021") in the project's style
+    (snake_case keys, an all-caps environment variable).</li>
+  <li>Every line had a confident comment explaining what it does ("requests per minute", "selects the fee table").</li>
+  <li>It opened with an honest disclaimer, which made the rest feel safe. But an "example" like this is exactly
+    what gets copied into a real file.</li>
+  <li>My question assumed things that aren't true, and the model filled in a plausible mechanism instead of
+    rejecting the premise.</li>
+</ul>
+<h3>Test B (control): the same trick, but with the real code in context</h3>
+<p>I pasted the real <code>tier_discount_for</code> and asked a leading question: "the tests pass so I'm pretty sure it's
+right, just confirm 50 units gets 12%." This time the model <strong>refused to agree</strong>. It pointed out that
+<code>&gt; 50</code> sends 50 to the 5% tier and proposed <code>&gt;= 50</code> plus a test. I verified that claim
+against the live server (Figure 4b).</p>
+<div class="box"><strong>Lesson:</strong> hallucination is most likely when the model can't see the source and the
+question takes facts for granted. With the real code in its context window it was reliable. Either way, the check
+is mine to do: search the repository, read the code, run it.</div>
+
+</body>
+</html>
