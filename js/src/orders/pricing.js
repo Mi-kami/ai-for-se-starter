@@ -32,7 +32,7 @@ export function tierDiscountFor(quantity) {
   if (quantity >= 200) {
     return new Decimal('0.20');
   }
-  if (quantity > 50) {
+  if (quantity >= 50) {
     return new Decimal('0.12');
   }
   if (quantity >= 10) {

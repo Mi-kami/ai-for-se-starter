@@ -30,7 +30,7 @@ def tier_discount_for(quantity: int) -> Decimal:
         raise ValidationError("quantity must be at least 1", context={"quantity": quantity})
     if quantity >= 200:
         return Decimal("0.20")
-    if quantity > 50:
+    if quantity >= 50:
         return Decimal("0.12")
     if quantity >= 10:
         return Decimal("0.05")

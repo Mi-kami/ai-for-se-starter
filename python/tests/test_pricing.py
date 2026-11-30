@@ -13,6 +13,7 @@ from src.orders.pricing import line_total, order_total, tier_discount_for
         (9, "0.00"),
         (10, "0.05"),
         (49, "0.05"),
+        (50, "0.12"),
         (199, "0.12"),
         (200, "0.20"),
         (5000, "0.20"),
@@ -29,6 +30,10 @@ def test_quantity_below_one_is_rejected():
 
 def test_line_total_applies_the_discount():
     assert line_total(Decimal("10.00"), 10) == Decimal("95.00")
+
+
+def test_line_total_gives_fifty_units_the_twelve_percent_discount():
+    assert line_total(Decimal("10.00"), 50) == Decimal("440.00")
 
 
 def test_line_total_rounds_half_up():

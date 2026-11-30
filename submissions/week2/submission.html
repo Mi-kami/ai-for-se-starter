@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Week 2 Prompt Teardown</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --ink:#1b1f24; --muted:#57606a; --line:#d0d7de; --accent:#0f7b4f; --soft:#f3f6f4; --warn:#9a3412; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.5 "Segoe UI", Arial, sans-serif; color: var(--ink); background:#fff; margin:0; }
+  h1 { font-size: 20pt; margin: 0 0 2mm; }
+  h2 { font-size: 13.5pt; margin: 7mm 0 2.5mm; padding-bottom: 1.5mm; border-bottom: 2px solid var(--accent); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 2.5mm; padding-left: 5mm; }
+  li { margin-bottom: 1mm; }
+  code { font: 9pt Consolas, "Courier New", monospace; background: #eef1f4; padding: 0 1mm; border-radius: 2px; }
+  pre { font: 8pt/1.35 Consolas, "Courier New", monospace; background: #0d1117; color: #e6edf3; padding: 3mm 4mm;
+        border-radius: 4px; white-space: pre-wrap; word-break: break-word; margin: 0 0 3mm; }
+  pre.prompt { background: #f6f8fa; color: #1b1f24; border: 1px solid var(--line); border-left: 3px solid #2563eb; }
+  pre.out { border-left: 3px solid #7c3aed; }
+  pre .ok { color: #3fb950; } pre .bad { color: #ff7b72; } pre .dim { color: #8b949e; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 3mm; font-size: 9.3pt; }
+  tr { break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 1.6mm 2.2mm; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  .meta { color: var(--muted); font-size: 9.5pt; margin-bottom: 4mm; }
+  .meta a { color: var(--accent); }
+  .box { background: var(--soft); border-left: 3px solid var(--accent); padding: 2.5mm 3.5mm; margin: 0 0 3mm; break-inside: avoid; }
+  .box.warn { border-left-color: var(--warn); background: #fff7ed; }
+  .tag { display:inline-block; font-weight:700; font-size:8pt; padding:.3mm 1.8mm; border-radius:10px; color:#fff; }
+  .t-in { background:#2563eb; } .t-out { background:#7c3aed; }
+  .v-ok { color:#0f7b4f; font-weight:700; } .v-bad { color:#b91c1c; font-weight:700; } .v-part { color:#b45309; font-weight:700; }
+  .checklist td:first-child { width: 8mm; text-align:center; font-weight:700; color: var(--accent); }
+  .lbl { font-size: 8.5pt; color: var(--muted); margin: 2mm 0 1mm; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
+</style>
+</head>
+<body>
+
+<h1>Week 2: Prompt Teardown</h1>
+<div class="meta">
+  AI in Software Engineering · AI Colony Academy<br>
+  Repo: <a href="https://github.com/Mi-kami/ai-for-se-starter">github.com/Mi-kami/ai-for-se-starter</a> (Colony Orders). All prompts, raw outputs and evidence are in
+  <a href="https://github.com/Mi-kami/ai-for-se-starter/tree/main/submissions/week2">submissions/week2/</a>
+</div>
+
+<div class="box">
+  <b>How the prompts were run.</b> I ran every prompt in a <b>new chat session</b> using <b>Claude Haiku</b>, started from Claude Code.
+  These sessions had no tools and could not open the repo, so each model saw only the prompt text. Every prompt began with the same fixed
+  line: <i>"act as a plain chat assistant, do not use any tools"</i>.
+  <ul style="margin-top:1.5mm">
+    <li><b>Same model for each pair.</b> The weak and improved prompts in a pair went to the same model, so the prompt is the only thing that changes.</li>
+    <li><b>Outputs are word for word.</b> Each output below is copied exactly from the model's reply.</li>
+    <li><b>Three re-runs.</b> Three runs (1-weak, 3-weak, 3-improved) finished without returning their answer to me. I re-ran them once with the identical prompt text and used those answers.</li>
+    <li><b>One leak.</b> These sessions automatically see a short snapshot of the workspace, such as <code>git status</code>. One answer refers to it.</li>
+  </ul>
+</div>
+
+<h2>Checklist: where each requirement is answered</h2>
+<table class="checklist">
+  <tr><th>✓</th><th>Requirement</th><th>Where</th></tr>
+  <tr><td>✓</td><td>1. The vague prompt and the model's output</td><td>§2</td></tr>
+  <tr><td>✓</td><td>2. The improved prompt (intent, context, example, constraints, definition of done) and the model's output</td><td>§3</td></tr>
+  <tr><td>✓</td><td>3. Short explanation of what changed between the prompts: what the AI guessed, what I constrained, how I verified</td><td>§4</td></tr>
+  <tr><td>✓</td><td>4. Debugging hypothesis, the evidence used, and the final fix (applied, plus regression tests, in both the Python and JS versions)</td><td>§5</td></tr>
+  <tr><td>✓</td><td>5. A rule that could have been lost if I over-dumped context</td><td>§6</td></tr>
+  <tr><td>✓</td><td>Activity 1–2: rewrite three weak prompts (intent, constraints, example) and save both outputs</td><td>§2–3 and §7 (pairs 2 and 3)</td></tr>
+  <tr><td>✓</td><td>Activity 3: use chat to explain an unfamiliar file, then verify it against the code</td><td>§8</td></tr>
+  <tr><td>✓</td><td>Stretch: a debugging prompt that includes the error, the relevant code and a hypothesis</td><td>§5</td></tr>
+</table>
+
+<h2>1. The target: a pricing bug in <code>tier_discount_for</code></h2>
+<p>
+  <code>python/src/orders/pricing.py</code> has a docstring ("the pricing sheet") saying volume tiers are
+  <b>inclusive of both bounds</b>: 1–9 get 0%, 10–49 get 5%, 50–199 get 12%, and 200 or more get 20%. But the code checks <code>if quantity &gt; 50</code>.
+  So an order of exactly 50 units at £10.00 costs <b>£475.00</b> instead of <b>£440.00</b>. The test suite still passes because it checks 49 and 199 but never 50.
+  The JavaScript port (<code>js/src/orders/pricing.js</code>) has the same bug.
+</p>
+
+<h2>2. Checkpoint item 1: the vague prompt and its output</h2>
+<div class="lbl"><span class="tag t-in">PROMPT</span> prompts/1-weak.md</div>
+<pre class="prompt">This discount function is buggy, can you fix it?
+
+```python
+def tier_discount_for(quantity: int) -&gt; Decimal:
+    """The discount rate that applies to a line of this quantity."""
+    if quantity &lt; 1:
+        raise ValidationError("quantity must be at least 1", context={"quantity": quantity})
+    if quantity &gt;= 200:
+        return Decimal("0.20")
+    if quantity &gt; 50:
+        return Decimal("0.12")
+    if quantity &gt;= 10:
+        return Decimal("0.05")
+    return Decimal("0.00")
+```</pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/1-weak.md (Claude Haiku, verbatim)</div>
+<pre class="out">I did not edit any files or run anything. This answer is based only on the snippet in your message.
+
+The likely bug is the boundary at 50. The other two thresholds use `&gt;=`, but the 50 check uses `&gt;`:
+
+```python
+if quantity &gt; 50:      # 50 falls through to the 5% tier
+    return Decimal("0.12")
+```
+
+As written, a quantity of exactly 50 gets 5%, while 51 gets 12%. The 10 and 200 thresholds are inclusive, so 50 should probably be too. The fixed version, if the intended tiers are 0%, 5% (10 and up), 12% (50 and up) and 20% (200 and up):
+
+```python
+def tier_discount_for(quantity: int) -&gt; Decimal:
+    """The discount rate that applies to a line of this quantity."""
+    if quantity &lt; 1:
+        raise ValidationError("quantity must be at least 1", context={"quantity": quantity})
+    if quantity &gt;= 200:
+        return Decimal("0.20")
+    if quantity &gt;= 50:
+        return Decimal("0.12")
+    if quantity &gt;= 10:
+        return Decimal("0.05")
+    return Decimal("0.00")
+```
+
+Two things to confirm before applying this:
+1. Whether 50 should get 12% or 5%. If the spec really says "more than 50" for the 12% tier, keep `&gt; 50` and the function is correct as written. The inconsistency may be the only real bug.
+2. The snippet uses `Decimal` and `ValidationError` without showing imports. Check that `from decimal import Decimal` and the `ValidationError` import exist in the module.
+
+I have not run any tests. If you tell me the intended tier table, or share the test file (for example the pricing tests under `python/tests/`), I can check the boundaries against it.</pre>
+
+<h2>3. Checkpoint item 2: the improved prompt and its output</h2>
+<div class="lbl"><span class="tag t-in">PROMPT</span> prompts/1-improved.md</div>
+<pre class="prompt">**Intent:** Fix a pricing bug in `tier_discount_for` (Python, `python/src/orders/pricing.py`, in our FastAPI "Colony Orders" service). A customer who ordered exactly 50 units at £10.00 was charged £475.00. Our pricing sheet says they should have paid £440.00.
+
+**Context: the pricing sheet** (the module docstring, which is the source of truth):
+
+```
+Tiered volume discounts are applied per line, on quantity, before tax.
+The tiers are inclusive of both bounds as written in the pricing sheet:
+
+    1 - 9      no discount
+    10 - 49    5%
+    50 - 199   12%
+    200 +      20%
+```
+
+**Context: the current code:**
+
+```python
+def tier_discount_for(quantity: int) -&gt; Decimal:
+    """The discount rate that applies to a line of this quantity."""
+    if quantity &lt; 1:
+        raise ValidationError("quantity must be at least 1", context={"quantity": quantity})
+    if quantity &gt;= 200:
+        return Decimal("0.20")
+    if quantity &gt; 50:
+        return Decimal("0.12")
+    if quantity &gt;= 10:
+        return Decimal("0.05")
+    return Decimal("0.00")
+```
+
+**Context: the existing test** (`tests/test_pricing.py`, which passes today):
+
+```python
+@pytest.mark.parametrize(
+    "quantity,expected",
+    [
+        (1, "0.00"),
+        (9, "0.00"),
+        (10, "0.05"),
+        (49, "0.05"),
+        (199, "0.12"),
+        (200, "0.20"),
+        (5000, "0.20"),
+    ],
+)
+def test_tier_discounts(quantity, expected):
+    assert tier_discount_for(quantity) == Decimal(expected)
+```
+
+**Example of expected behaviour:**
+- `tier_discount_for(49)` returns `Decimal("0.05")`
+- `tier_discount_for(50)` returns `Decimal("0.12")` (today it returns 0.05)
+- `line_total(Decimal("10.00"), 50)` returns `Decimal("440.00")`, because 500 × 0.88 = 440
+
+**Constraints:**
+- Make the smallest change that fixes the bug. Don't rename the function, change its signature or refactor other code.
+- Keep the `ValidationError` for quantity &lt; 1.
+- Rates stay `Decimal` built from strings. Never use `float`.
+- Tests are pytest functions (no classes), one behaviour per test, with names that read as sentences.
+
+**Definition of done:**
+1. The corrected function.
+2. The test change: add the missing boundary case(s) to the parametrize list.
+3. One sentence on the root cause and why the existing tests didn't catch it.
+4. A list of anything you assumed. If something in my description contradicts the code, say so instead of guessing.</pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/1-improved.md (Claude Haiku, verbatim)</div>
+<pre class="out">1. Corrected function (one-line change: `quantity &gt; 50` becomes `quantity &gt;= 50` on the 12% tier):
+
+```python
+def tier_discount_for(quantity: int) -&gt; Decimal:
+    """The discount rate that applies to a line of this quantity."""
+    if quantity &lt; 1:
+        raise ValidationError("quantity must be at least 1", context={"quantity": quantity})
+    if quantity &gt;= 200:
+        return Decimal("0.20")
+    if quantity &gt;= 50:
+        return Decimal("0.12")
+    if quantity &gt;= 10:
+        return Decimal("0.05")
+    return Decimal("0.00")
+```
+
+2. Test change: add the missing boundary to the parametrize list, between `(49, "0.05")` and `(199, "0.12")`:
+
+```python
+        (49, "0.05"),
+        (50, "0.12"),
+        (199, "0.12"),
+```
+
+The other boundaries (1, 9, 10, 49, 199, 200) are already covered. The optional `line_total(Decimal("10.00"), 50) == Decimal("440.00")` check would be a separate test function, since the brief asks for one behaviour per test.
+
+3. Root cause: the 12% branch was written as `quantity &gt; 50` instead of `quantity &gt;= 50`, so a quantity of exactly 50 fell through to the 5% tier, giving 500 × 0.95 = £475.00. The existing tests missed it because they only test 49 (correctly 5%) and 199 (12% either way), and never test the lower bound of the 50–199 tier.
+
+4. Assumptions and discrepancies:
+- Nothing was run or read in this session, so the fix is verified only by reasoning. `pytest python/tests/test_pricing.py` still needs to be run after the change.
+- The £475 charge matches the diagnosis: it is exactly the 5% rate applied to 50 units.
+- `line_total` was not visible. I assume it computes unit_price × quantity × (1 − rate) and rounds to 2 decimal places, so the expected £440.00 follows from the corrected rate.
+- I assume `ValidationError` is already imported in `pricing.py`, since the existing code uses it.
+- `python/tests/test_pricing.py` already has uncommitted changes in the working tree (per the git status at session start). I have not seen that diff, so the test edit should be applied on top of it.
+- No contradictions between the description and the code. The docstring's inclusive bounds match the intended `&gt;=` comparisons, and `&gt;` at 50 is the only place the code disagrees with the pricing sheet.</pre>
+
+<h2>4. Checkpoint item 3: what changed between the two prompts, and why it worked better</h2>
+<table>
+  <tr><th style="width:21%">Element</th><th style="width:30%">Weak prompt</th><th>Improved prompt, and its effect on the output</th></tr>
+  <tr><td><b>Intent</b></td><td>"buggy, fix it". It doesn't say what is wrong.</td><td>A concrete symptom: 50 × £10 charged £475, should be £440. The model knew which behaviour to fix, not just that something was off somewhere.</td></tr>
+  <tr><td><b>Relevant context</b></td><td>The function only.</td><td>Added the pricing sheet (the source of truth) and the existing test. This let the model call <code>&gt; 50</code> definitely wrong instead of "probably", and explain why the tests stayed green.</td></tr>
+  <tr><td><b>Example</b></td><td>None.</td><td><code>49 → 0.05</code>, <code>50 → 0.12</code>, <code>line_total(10.00, 50) → 440.00</code>. These became the regression tests.</td></tr>
+  <tr><td><b>Constraints</b></td><td>None.</td><td>Smallest diff, keep the signature and the <code>ValidationError</code>, <code>Decimal</code> from strings, pytest style. The model changed one character and kept the <code>line_total</code> check as a separate test (one behaviour per test).</td></tr>
+  <tr><td><b>Definition of done</b></td><td>None.</td><td>Fix, test change, root cause, assumptions. The output had all four sections; the weak output had no test and no root cause.</td></tr>
+</table>
+<p><b>What the AI guessed (weak run):</b></p>
+<ul>
+  <li>It guessed the intended tiers from the neighbouring <code>&gt;=</code> checks.</li>
+  <li>It then hedged: <i>"If the spec really says 'more than 50'… the function is correct as written."</i> Without the pricing sheet it couldn't know whether 50 belongs in the 12% tier.</li>
+  <li>It found the right line, but it was a guess I would have had to confirm myself.</li>
+</ul>
+<p><b>What I constrained (improved run):</b></p>
+<ul>
+  <li>The source of truth.</li>
+  <li>Worked numbers.</li>
+  <li>The size of the change.</li>
+  <li>Money type and test style.</li>
+  <li>The shape of the answer, including an instruction to say so if my description contradicted the code instead of guessing.</li>
+</ul>
+<p><b>How I verified it:</b></p>
+<ul>
+  <li>I did not trust either output on its own.</li>
+  <li>I wrote the regression tests first and watched them fail for the expected reason (§5): 2 failed in pytest, 2 failed in vitest.</li>
+  <li>I applied the one-character fix and re-ran both full suites (pytest 44 passed, vitest 43 passed).</li>
+  <li>I posted the customer's order to the API: total = 440.00.</li>
+</ul>
+
+<h2>5. Checkpoint item 4: debugging with a stated hypothesis</h2>
+<p><b>Hypothesis:</b> <code>quantity &gt; 50</code> is exclusive, so 50 skips the 12% branch and falls through to <code>&gt;= 10</code>, which returns 5%.
+The prompt asks the model to <b>test</b> this against the code, not just agree. It also asks the model to rule out two competing explanations (rounding in <code>line_total</code>, and wrong values in the unused <code>TIERS</code> table) and to check every other tier boundary.</p>
+<div class="lbl">Evidence 1: the failing tests I added first (python/tests/test_pricing.py: a <code>(50, "0.12")</code> case and a <code>line_total(10.00, 50) == 440.00</code> test)</div>
+<pre><span class="bad">FAILED tests/test_pricing.py::test_tier_discounts[50-0.12]</span>
+E       AssertionError: assert Decimal('0.05') == Decimal('0.12')
+E        +  where Decimal('0.05') = tier_discount_for(50)
+<span class="bad">FAILED tests/test_pricing.py::test_line_total_gives_fifty_units_the_twelve_percent_discount</span>
+E       AssertionError: assert Decimal('475.00') == Decimal('440.00')
+<span class="bad">======================== 2 failed, 11 passed in 0.61s =========================</span>
+
+<span class="dim"># JS port, same two tests added to js/test/pricing.test.js</span>
+<span class="bad"> FAIL  test/pricing.test.js &gt; pricing &gt; tier discount for a quantity of 50 is 0.12</span>
+<span class="bad"> FAIL  test/pricing.test.js &gt; pricing &gt; line total gives fifty units the twelve percent discount</span>
+      Tests  <span class="bad">2 failed</span> | 11 passed (13)</pre>
+<div class="lbl"><span class="tag t-in">PROMPT</span> prompts/4-debugging.md (error + relevant code + hypothesis)</div>
+<pre class="prompt">I'm debugging a failing test in our FastAPI "Colony Orders" service and need you to **test my hypothesis against the code**, not just agree with it.
+
+**The error** (pytest, after I added a regression test for a customer complaint: 50 units at £10.00 were charged £475.00 instead of £440.00):
+
+```
+FAILED tests/test_pricing.py::test_tier_discounts[50-0.12]
+E       AssertionError: assert Decimal('0.05') == Decimal('0.12')
+E        +  where Decimal('0.05') = tier_discount_for(50)
+
+FAILED tests/test_pricing.py::test_line_total_gives_fifty_units_the_twelve_percent_discount
+E       AssertionError: assert Decimal('475.00') == Decimal('440.00')
+E        +  where Decimal('475.00') = line_total(Decimal('10.00'), 50)
+
+2 failed, 11 passed
+```
+
+**The relevant code** (the whole of `python/src/orders/pricing.py`, minus the imports):
+
+```python
+"""Order pricing.
+
+Tiered volume discounts are applied per line, on quantity, before tax.
+The tiers are inclusive of both bounds as written in the pricing sheet:
+
+    1 - 9      no discount
+    10 - 49    5%
+    50 - 199   12%
+    200 +      20%
+"""
+
+_CENTS = Decimal("0.01")
+
+TIERS = (
+    (1, 9, Decimal("0.00")),
+    (10, 49, Decimal("0.05")),
+    (50, 199, Decimal("0.12")),
+    (200, None, Decimal("0.20")),
+)
+
+
+def tier_discount_for(quantity: int) -&gt; Decimal:
+    """The discount rate that applies to a line of this quantity."""
+    if quantity &lt; 1:
+        raise ValidationError("quantity must be at least 1", context={"quantity": quantity})
+    if quantity &gt;= 200:
+        return Decimal("0.20")
+    if quantity &gt; 50:
+        return Decimal("0.12")
+    if quantity &gt;= 10:
+        return Decimal("0.05")
+    return Decimal("0.00")
+
+
+def line_total(unit_price: Decimal, quantity: int) -&gt; Decimal:
+    """Discounted total for one line, rounded half-up to the minor unit."""
+    gross = Decimal(unit_price) * quantity
+    discount = tier_discount_for(quantity)
+    net = gross * (Decimal("1") - discount)
+    return net.quantize(_CENTS, rounding=ROUND_HALF_UP)
+```
+
+**My hypothesis:** the comparison `quantity &gt; 50` is exclusive, so a quantity of exactly 50 skips the 12% branch and falls through to `quantity &gt;= 10`, which returns 5%. £500 × 0.95 = £475.00.
+
+**What I need from you:**
+1. Test the hypothesis by tracing `tier_discount_for(50)` and `line_total(Decimal("10.00"), 50)` line by line. Say whether the hypothesis is confirmed, wrong or incomplete, and quote the evidence.
+2. Rule each of these alternatives in or out, with evidence from the code: (a) rounding in `line_total` causes the difference; (b) the `TIERS` table has the wrong values.
+3. Check the other tier boundaries (9/10, 49/50, 199/200) against the docstring, and say which are correct.
+4. Give the smallest fix. If you'd also suggest a bigger refactor, keep it separate and say why.
+
+If you can't be sure of something from what I've pasted, say so rather than guessing.</pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/4-debugging.md (Claude Haiku, verbatim)</div>
+<pre class="out">Verdict: the hypothesis is confirmed. The `&gt;` in `quantity &gt; 50` is the cause.
+
+1. Trace of tier_discount_for(50):
+- `if quantity &lt; 1:` is False.
+- `if quantity &gt;= 200:` is False.
+- `if quantity &gt; 50:` is `50 &gt; 50`, which is False, so the 12% branch is skipped.
+- `if quantity &gt;= 10:` is True, so it returns Decimal("0.05"). This matches the failure Decimal('0.05') == Decimal('0.12').
+
+Trace of line_total(Decimal("10.00"), 50):
+- gross = Decimal("10.00") * 50 = Decimal("500.00").
+- discount = 0.05, so net = 500.00 * (1 - 0.05) = 500.00 * 0.95 = 475.0000.
+- quantize(Decimal("0.01"), ROUND_HALF_UP) gives 475.00. This matches the failure Decimal('475.00') == Decimal('440.00').
+
+2. Alternatives:
+- (a) Rounding in line_total is ruled out. The rate is already 0.05 before rounding, and 475.0000 is exact to the cent, so quantizing changes nothing. The expected 440.00 is also exact (500.00 * 0.88), so rounding cannot explain the £35 gap.
+- (b) The TIERS table is ruled out as the cause. Its values (0.00, 0.05, 0.12, 0.20) match the docstring. However, TIERS is never referenced in the pasted code; tier_discount_for uses hard-coded literals, so the table is effectively dead data here. If other code reads TIERS, I cannot see it.
+
+3. Boundary check against the docstring (inclusive bounds):
+- 9 -&gt; 0.00, expected 0.00 (1-9): correct.
+- 10 -&gt; 0.05, expected 0.05 (10-49): correct.
+- 49 -&gt; 0.05, expected 0.05 (10-49): correct.
+- 50 -&gt; 0.05, expected 0.12 (50-199): WRONG.
+- 199 -&gt; 0.12, expected 0.12 (50-199): correct.
+- 200 -&gt; 0.20, expected 0.20 (200+): correct.
+Only the 49/50 boundary is wrong.
+
+4. Smallest fix: in tier_discount_for, change `if quantity &gt; 50:` to `if quantity &gt;= 50:`. Then 49 still gives 5%, 50 gives 12%, and line_total(Decimal("10.00"), 50) gives 440.00, so both failing tests should pass. This is from tracing by hand; I have not run the tests.
+
+Bigger refactor (separate, optional): derive tier_discount_for from TIERS so the boundaries live in one place, e.g. loop over the tuples and return the rate where low &lt;= quantity and (high is None or quantity &lt;= high). This removes the duplicate source of truth that caused the bug, but it is a larger change, and I cannot see the test file to confirm it covers the boundaries. Before either change, add parametrized tests for 9, 10, 49, 50, 199 and 200; that would have caught this bug.
+
+Caveats: the analysis is limited to the pasted code. I did not run pytest or read the other files in the project.</pre>
+<p><b>Checking the model's reasoning myself:</b></p>
+<ul>
+  <li><b>The trace matches the failures exactly.</b> 0.05 for the rate and 475.00 for the total.</li>
+  <li><b>Rounding is correctly ruled out.</b> 500 × 0.95 = 475 exactly, so <code>quantize</code> changes nothing.</li>
+  <li><b><code>TIERS</code> is correctly ruled out.</b> Its values match the docstring. The model also noted that <code>TIERS</code> is never used, which I confirmed. That duplication is why the bug could exist at all.</li>
+</ul>
+<p><b>Conclusion: hypothesis confirmed. The only wrong boundary is 49/50.</b></p>
+<div class="lbl">Final fix: applied to both implementations, as docs/conventions.md says its rules apply to both</div>
+<pre><span class="dim">--- a/python/src/orders/pricing.py</span>
+<span class="dim">+++ b/python/src/orders/pricing.py</span>
+<span class="bad">-    if quantity &gt; 50:</span>
+<span class="ok">+    if quantity &gt;= 50:</span>
+         return Decimal("0.12")
+<span class="dim">--- a/js/src/orders/pricing.js</span>
+<span class="dim">+++ b/js/src/orders/pricing.js</span>
+<span class="bad">-  if (quantity &gt; 50) {</span>
+<span class="ok">+  if (quantity &gt;= 50) {</span>
+     return new Decimal('0.12');</pre>
+<div class="lbl">After the fix</div>
+<pre>python&gt; pytest -v      <span class="ok">============================= 44 passed in 2.98s ==============================</span>
+js&gt;     npx vitest run      Test Files  <span class="ok">4 passed</span> (4)      Tests  <span class="ok">43 passed</span> (43)
+POST /orders  50 × "10.00"  →  201 Created, total = <span class="ok">440.00</span>   (was 475.00 in Week 1)</pre>
+<p>I deliberately left the optional refactor the model suggested (deriving the function from <code>TIERS</code>) for later. It's a bigger change than the bug needs, and the regression tests now guard the boundary either way.</p>
+
+<h2>6. Checkpoint item 5: a rule that over-dumped context could have buried</h2>
+<div class="box">
+  <p><b>Rule:</b> <i>"The tiers are inclusive of both bounds as written in the pricing sheet."</i> This is one sentence in the docstring of <code>pricing.py</code>.</p>
+  <p><b>The whole bug turns on it.</b> The weak run, without it, could only say 50 is "probably" in the 12% tier, and even suggested <code>&gt; 50</code> might be correct.</p>
+  <p><b>Over-dumping would have buried it.</b> If I had pasted the whole repo (about 40 files) instead of the function, the sheet and the test, that sentence would compete with a lot of evidence that points the other way:</p>
+  <ul>
+    <li>a test suite that passes;</li>
+    <li>the code itself, which says <code>&gt; 50</code>;</li>
+    <li>the JS port, which also says <code>&gt; 50</code> and so looks like a second confirmation;</li>
+    <li>unrelated rules about routers, logging and users.</li>
+  </ul>
+  <p>The model could reasonably have concluded the code was right.</p>
+  <p><b>A second rule nearly got lost the other way.</b> docs/conventions.md says the house rules apply to <b>both</b> <code>python/</code> and <code>js/</code>. My own improved prompt only mentioned Python, so the model fixed Python only. I found the same bug in the JS port with a search, not through the AI.</p>
+  <p><b>Lesson:</b> pick the few lines that decide the answer and state them explicitly, rather than pasting everything and hoping.</p>
+</div>
+
+<h2>7. Activity: two more prompt rewrites</h2>
+
+<h3>Pair 2: <code>order_submit</code> returns <code>"lines": []</code></h3>
+<div class="lbl"><span class="tag t-in">WEAK PROMPT</span> prompts/2-weak.md</div>
+<pre class="prompt">order_submit isn't working right. Fix it.
+
+```python
+def order_submit(payload: dict) -&gt; Order:
+    """Accept an order payload and turn it into a pending Order.
+
+    The payload is whatever the caller has: a request body, a reconciliation
+    row, or a replayed export record.
+    """
+    lines = payload.get("lines") or []
+    total = order_total(lines)
+    return Order(
+        id=payload.get("id") or f"ord_{uuid.uuid4().hex[:12]}",
+        customer_id=payload["customer_id"],
+        currency=payload.get("currency", "GBP"),
+        status="pending",
+        lines=[],
+        total=total,
+        placed_at=datetime.now(timezone.utc),
+    )
+```</pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/2-weak.md</div>
+<pre class="out">The main bug in order_submit is `lines=[]`. The total is computed from the payload's lines, then those lines are dropped, so the Order carries a total with no lines behind it. Passing `lines=lines` fixes that:
+
+```python
+def order_submit(payload: dict) -&gt; Order:
+    """Accept an order payload and turn it into a pending Order.
+
+    The payload is whatever the caller has: a request body, a reconciliation
+    row, or a replayed export record.
+    """
+    lines = payload.get("lines") or []
+    total = order_total(lines)
+    return Order(
+        id=payload.get("id") or f"ord_{uuid.uuid4().hex[:12]}",
+        customer_id=payload["customer_id"],
+        currency=payload.get("currency") or "GBP",
+        status="pending",
+        lines=lines,
+        total=total,
+        placed_at=datetime.now(timezone.utc),
+    )
+```
+
+Other changes in this version:
+- `currency` uses `or "GBP"` instead of `.get(..., "GBP")`, so an explicit `None` in the payload falls back to GBP.
+
+Not verified, because I only had the snippet:
+- **Line shape:** if `Order.lines` expects `OrderLine` objects rather than raw dicts, the lines need converting before they go in.
+- **Replayed records:** `placed_at` is always set to now. For replayed exports or reconciliation rows, preserve the original timestamp (`payload.get("placed_at")`, parsed if it is a string) so the record keeps its real placement time.
+- **Missing `customer_id`:** `payload["customer_id"]` raises a bare `KeyError`. If callers need a clearer error, validate it explicitly.
+
+I have not run this or the tests, and I have not seen `Order`, `order_total`, or the callers.</pre>
+<div class="lbl"><span class="tag t-in">IMPROVED PROMPT</span> prompts/2-improved.md</div>
+<pre class="prompt">**Intent:** `POST /orders` in our FastAPI "Colony Orders" service returns the new order with `"lines": []`, even though the request had lines. The `total` is correct. I want the returned `Order` to include the lines that were submitted, so API clients can see what they ordered.
+
+**Context: the service function** (`python/src/orders/service.py`):
+
+```python
+def order_submit(payload: dict) -&gt; Order:
+    """Accept an order payload and turn it into a pending Order.
+
+    The payload is whatever the caller has: a request body, a reconciliation
+    row, or a replayed export record.
+    """
+    lines = payload.get("lines") or []
+    total = order_total(lines)
+    return Order(
+        id=payload.get("id") or f"ord_{uuid.uuid4().hex[:12]}",
+        customer_id=payload["customer_id"],
+        currency=payload.get("currency", "GBP"),
+        status="pending",
+        lines=[],
+        total=total,
+        placed_at=datetime.now(timezone.utc),
+    )
+```
+
+**Context: the models** (`python/src/orders/models.py`, pydantic v2):
+
+```python
+class OrderLine(BaseModel):
+    sku: str = Field(min_length=1)
+    quantity: int = Field(gt=0)
+    unit_price: Decimal = Field(ge=0)
+
+
+class Order(BaseModel):
+    id: str
+    customer_id: str
+    currency: str
+    status: str = "pending"
+    lines: list[OrderLine] = []
+    total: Decimal = Decimal("0")
+    placed_at: datetime | None = None
+```
+
+**Context: the callers.** The router calls `order_submit(payload.model_dump(mode="json"))`, so `unit_price` arrives as a string such as `"7.50"`. The reconciliation replay also calls it, with a plain dict built from a database row.
+
+**Example:**
+- Request lines: `[{"sku": "a", "quantity": 2, "unit_price": "7.50"}]`
+- Expected response: `"lines": [{"sku": "a", "quantity": 2, "unit_price": "7.50"}]` and `"total": "15.00"`
+
+**Constraints:**
+- Business logic stays in the service. Don't touch the router or `order_total`.
+- The service returns a pydantic model, never a bare dict.
+- Money is `Decimal`, never `float`.
+- Make the smallest diff possible. Keep the function name and signature.
+- Tests are pytest functions (no classes), one behaviour per test, with sentence-style names, and never touch a real database.
+
+**Definition of done:**
+1. The corrected function.
+2. One new pytest test that would have caught this.
+3. A list of any assumptions, including what happens if a line in the payload is invalid.</pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/2-improved.md</div>
+<pre class="out">Fix for the empty `lines` in POST /orders response. I could not open the repo, so nothing here is tested against your code. The fix is based only on the snippets in the request.
+
+1. Corrected service function (python/src/orders/service.py). Only the `lines=` argument changes. `order_total` still receives the raw payload lines, so its contract and the total are unchanged. Import `OrderLine` in this module.
+
+```python
+def order_submit(payload: dict) -&gt; Order:
+    """Accept an order payload and turn it into a pending Order.
+
+    The payload is whatever the caller has: a request body, a reconciliation
+    row, or a replayed export record.
+    """
+    lines = payload.get("lines") or []
+    total = order_total(lines)
+    return Order(
+        id=payload.get("id") or f"ord_{uuid.uuid4().hex[:12]}",
+        customer_id=payload["customer_id"],
+        currency=payload.get("currency", "GBP"),
+        status="pending",
+        lines=[OrderLine.model_validate(line) for line in lines],
+        total=total,
+        placed_at=datetime.now(timezone.utc),
+    )
+```
+
+`OrderLine.model_validate` accepts dicts and existing `OrderLine` instances, and converts string prices such as "7.50" to Decimal.
+
+2. Regression test (new pytest function, no database):
+
+```python
+from orders.service import order_submit
+
+
+def test_order_submit_returns_submitted_lines_on_the_order():
+    payload = {
+        "customer_id": "cust_1",
+        "lines": [{"sku": "a", "quantity": 2, "unit_price": "7.50"}],
+    }
+
+    order = order_submit(payload)
+
+    assert order.model_dump(mode="json")["lines"] == [
+        {"sku": "a", "quantity": 2, "unit_price": "7.50"}
+    ]
+```
+
+This fails on the current code (lines is []) and passes with the fix. It checks the serialized shape that API clients see.
+
+3. Assumptions:
+- Invalid line: `OrderLine.model_validate` raises pydantic `ValidationError` (empty sku, quantity &lt;= 0, negative price, missing key). Bad lines are not skipped silently. However, `order_total(lines)` runs first, so for a bad line it may fail with its own error. I have not seen `order_total`, so I cannot tell which error surfaces.
+- HTTP path: I assumed the router's request model already types `lines` as `OrderLine`, so a bad line gets a 422 before the service. Not confirmed. If it is not validated there, the error would surface as a 500.
+- Replay path: a bad database row raises, so the replay caller must handle failure per row.
+- Price types: Decimal values from the router serialize as "7.50". A float `unit_price` from a database row becomes Decimal but may serialize as "7.5", and the total may be affected. If the database returns floats, pass strings or Decimals.
+- Extra keys on a line are dropped (pydantic default extra="ignore").
+- A missing or null `lines` still yields [].
+- Test import assumes `python/src` is on the pytest path. Adjust if your layout differs.
+- Not run: the test suite has not been executed.</pre>
+<p><b>What changed, and the effect.</b> The weak prompt never said what "not working right" meant, so the model guessed. It found <code>lines=[]</code> but also:</p>
+<ul>
+  <li>changed <code>currency</code> handling without being asked (scope creep);</li>
+  <li>suggested reworking <code>placed_at</code>;</li>
+  <li>gave no test.</li>
+</ul>
+<p>The improved prompt gave the symptom, the models, the callers (string prices), an exact expected response and a definition of done. The result was a one-line change, a regression test, and a thought-through list of edge cases.</p>
+<p><b>Verified</b> (<code>evidence/verify_claims.py</code>; this fix was <i>not</i> applied to the repo):</p>
+<ul>
+  <li>Both fixes produce <code>[{"sku": "a", "quantity": 2, "unit_price": "7.50"}]</code>. Pydantic does coerce dicts.</li>
+  <li>An invalid line raises <b>pydantic's</b> <code>ValidationError</code>. That breaks the house rule that errors crossing a boundary must be <code>AppError</code> subclasses, which I didn't put in the prompt.</li>
+  <li>The suggested test imports <code>from orders.service</code>. This repo uses <code>from src.orders…</code>. The model flagged that as an assumption, and it was wrong.</li>
+</ul>
+
+<h3>Pair 3: add logging to <code>reconcile_day</code></h3>
+<div class="lbl"><span class="tag t-in">WEAK PROMPT</span> prompts/3-weak.md</div>
+<pre class="prompt">Add logging to this function.
+
+```python
+def reconcile_day(day: str) -&gt; dict:
+    rows = db.db_query(
+        "SELECT id, currency, gross, net FROM settlements WHERE settled_on = ?",
+        (day,),
+    )
+    if not rows:
+        raise UpstreamError("no settlement file for that day", context={"day": day})
+    mismatches = reconcile_with_retry(rows)
+    return {"day": day, "checked": len(rows), "mismatched": len(mismatches)}
+```</pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/3-weak.md</div>
+<pre class="out">Here is `reconcile_day` with logging added. I did not run or test it, since I had no tools in this session. It assumes the module has a standard `logging` setup, and `reconcile_with_retry` may already log on its own, so check for duplicate messages.
+
+```python
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+def reconcile_day(day: str) -&gt; dict:
+    logger.info("reconcile_day started day=%s", day)
+    rows = db.db_query(
+        "SELECT id, currency, gross, net FROM settlements WHERE settled_on = ?",
+        (day,),
+    )
+    logger.debug("fetched %d settlement rows for day=%s", len(rows or []), day)
+    if not rows:
+        logger.error("no settlement file found for day=%s", day)
+        raise UpstreamError("no settlement file for that day", context={"day": day})
+    mismatches = reconcile_with_retry(rows)
+    if mismatches:
+        logger.warning(
+            "day=%s has %d mismatched rows out of %d checked",
+            day, len(mismatches), len(rows),
+        )
+    logger.info(
+        "reconcile_day finished day=%s checked=%d mismatched=%d",
+        day, len(rows), len(mismatches),
+    )
+    return {"day": day, "checked": len(rows), "mismatched": len(mismatches)}
+```
+
+Notes on the choices:
+- Start and finish are logged at INFO with the day and counts. The per-row query result is at DEBUG so it stays quiet in normal runs.
+- The missing-settlement case is logged at ERROR just before the `UpstreamError` is raised, so the log shows the failure even if a caller swallows the exception.
+- Row contents (amounts, IDs) are not logged, since gross and net figures may be sensitive. Only counts and the day are logged.
+- The `%s`-style arguments defer string formatting until the record is emitted, which is the standard `logging` practice.</pre>
+<div class="lbl"><span class="tag t-in">IMPROVED PROMPT</span> prompts/3-improved.md</div>
+<pre class="prompt">**Intent:** The on-call engineer needs to see in the logs that the daily payment reconciliation ran, how many settlements it checked, how many didn't match, and when a day's settlement file is missing. The function is `reconcile_day` in `python/src/payments/reconcile.py` (FastAPI "Colony Orders" service).
+
+**Context: the function:**
+
+```python
+def reconcile_day(day: str) -&gt; dict:
+    rows = db.db_query(
+        "SELECT id, currency, gross, net FROM settlements WHERE settled_on = ?",
+        (day,),
+    )
+    if not rows:
+        raise UpstreamError("no settlement file for that day", context={"day": day})
+    mismatches = reconcile_with_retry(rows)
+    return {"day": day, "checked": len(rows), "mismatched": len(mismatches)}
+```
+
+**Context: our house logging rules** (`docs/conventions.md`):
+- Use the `logging` module. Never `print`.
+- Log lines are lower case and don't end in a full stop.
+- Never log a value that came from `settings` without passing it through `settings_redacted` first.
+
+**Example of the log line I want after a run:**
+`INFO payments.reconcile: reconciled 2026-11-28: 120 checked, 3 mismatched`
+
+**Constraints:**
+- Use a module-level `logger = logging.getLogger(__name__)` and %-style lazy arguments, not f-strings.
+- INFO for a normal run. WARNING when there are mismatches. Log the missing file at WARNING before raising.
+- Don't log amounts, customer data or individual settlement rows. Counts and the day only.
+- Don't change the return value, the exception or the query.
+
+**Definition of done:**
+1. The updated function plus the import and logger lines.
+2. Every log line it can emit, with its level.
+3. A list of any assumptions.</pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/3-improved.md</div>
+<pre class="out">Updated `reconcile_day` (for `python/src/payments/reconcile.py`). I did not open the repo or `docs/conventions.md`; this is written from the snippet and rules in the request, so check the `db` and `UpstreamError` imports against the real file.
+
+**Import and logger (module level):**
+```python
+import logging
+
+logger = logging.getLogger(__name__)
+```
+
+**Function:**
+```python
+def reconcile_day(day: str) -&gt; dict:
+    rows = db.db_query(
+        "SELECT id, currency, gross, net FROM settlements WHERE settled_on = ?",
+        (day,),
+    )
+    if not rows:
+        logger.warning("no settlement file for %s", day)
+        raise UpstreamError("no settlement file for that day", context={"day": day})
+    mismatches = reconcile_with_retry(rows)
+    checked = len(rows)
+    mismatched = len(mismatches)
+    if mismatched:
+        logger.warning("reconciled %s: %d checked, %d mismatched", day, checked, mismatched)
+    else:
+        logger.info("reconciled %s: %d checked, %d mismatched", day, checked, mismatched)
+    return {"day": day, "checked": checked, "mismatched": mismatched}
+```
+
+The query, exception, and return value are unchanged.
+
+**Every log line the function can emit:**
+1. WARNING `no settlement file for &lt;day&gt;`. Emitted when no rows exist for the day, just before the `UpstreamError` is raised.
+2. INFO `reconciled &lt;day&gt;: &lt;checked&gt; checked, &lt;mismatched&gt; mismatched`. Emitted on a normal run with zero mismatches.
+3. WARNING `reconciled &lt;day&gt;: &lt;checked&gt; checked, &lt;mismatched&gt; mismatched`. Emitted when there is at least one mismatch.
+
+Only one of 2 or 3 is emitted per run. Nothing logs amounts, currencies, IDs, or rows, and `settings` is not touched, so `settings_redacted` is not needed here.
+
+**Assumptions and open points:**
+- **Level conflict in the example:** the example line `reconciled 2026-11-28: 120 checked, 3 mismatched` is shown with INFO, but the rule says WARNING when there are mismatches. I followed the rule, so that run logs at WARNING with the same wording. If the example is the intended output, the level rule needs changing.
+- **Logger name:** `__name__` gives `payments.reconcile` only if the module is imported as `payments.reconcile` from `python/src`. The example suggests that is the case.
+- **`day` is safe to log:** it is a settlement date passed in by the caller, not a settings value or customer data.
+- **`len(rows)` is the checked count and `len(mismatches)` is the mismatch count:** this assumes `reconcile_with_retry` returns a sized collection with one entry per mismatch.
+- **Missing-file path logs once:** the WARNING is emitted before the raise. If the caller or a handler also logs `UpstreamError`, that will be a second line outside this function.
+- **Not run:** I did not execute or test this code.</pre>
+<p><b>What changed, and the effect.</b> With no intent, the weak run logged "everything":</p>
+<ul>
+  <li>a start line, a DEBUG line and a finish line on every run;</li>
+  <li>a missing file at ERROR;</li>
+  <li>its own <code>key=value</code> style.</li>
+</ul>
+<p>The improved prompt named the reader (on-call), the house logging rules, an example line, levels and a no-customer-data rule. The output emits exactly one line per outcome and lists all three.</p>
+<p><b>It also found two mistakes in my prompt</b>, and I verified both:</p>
+<ol>
+  <li>My example shows <code>INFO</code> for a run with 3 mismatches, which contradicts my own "WARNING when there are mismatches" rule.</li>
+  <li>It questioned the logger name. I checked: <code>src.payments.reconcile.__name__</code> is <code>src.payments.reconcile</code>, not <code>payments.reconcile</code> as my example assumed.</li>
+</ol>
+<p><b>Lesson:</b> examples are part of the spec, so they need checking too.</p>
+
+<h2>8. Activity: chat explanation of an unfamiliar file, verified against the code</h2>
+<p>I hadn't opened <code>python/src/payments/reconcile.py</code> before. I asked for a function-by-function explanation and told the model to tag anything it couldn't see as <b>[assumption]</b>.</p>
+<div class="lbl"><span class="tag t-in">PROMPT</span> prompts/5-explain-file.md (file body omitted here; it is the full file)</div>
+<pre class="prompt">I'm new to this codebase (a FastAPI service called "Colony Orders"). Please explain the file below to me.
+
+- For each function, say what it does, its inputs and outputs, and any side effects (database reads or writes, errors raised).
+- Point out anything surprising: names that don't match behaviour, edge cases, possible bugs.
+- **Only state what you can see in this file.** Where your explanation depends on code I haven't shown (e.g. `gateway_net`, `RequiredFields`, `order_submit`, `db.db_query`), mark that claim **[assumption]**.
+
+`python/src/payments/reconcile.py`:
+
+[... full contents of reconcile.py pasted here ...]</pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/5-explain-file.md</div>
+<pre class="out"># python/src/payments/reconcile.py
+
+This module compares settlement rows from the payment processor against our own records. It has three public functions (`reconcile_settlement`, `reconcile_day`, `reconcile_replay`) and one helper (`reconcile_with_retry`). Nothing here is a web route, so it is probably called from elsewhere in the service.
+
+**Module-level names**
+- `_TOLERANCE = Decimal("0.01")`: an absolute difference allowed before a settlement counts as a mismatch. It is the same for every currency.
+- `_checker = RequiredFields("customer_id", "lines")`: a validator built once at import time. Only its `.check(record)` method is used here.
+- `_submit` is `order_submit` imported under a private-looking alias. This module therefore depends on the orders package.
+
+## Functions
+
+### `reconcile_settlement(settlement: dict) -&gt; dict`
+- **Does:** Recomputes the expected net from the gross amount and compares it with the net the processor reported.
+- **Inputs:** A dict with `id`, `gross`, `currency` and `net`. Amounts are converted with `Decimal(str(...))`, which avoids most float artifacts.
+- **Outputs:** A dict with `settlement_id`, `expected_net`, `actual_net`, `fee` (all as strings) and `matched` (a bool, true when the absolute difference is at most 0.01).
+- **Side effects:** None. It is pure.
+- **Errors:** `KeyError` for a missing key, `decimal.InvalidOperation` for a non-numeric amount. Nothing is caught.
+- **Surprises:**
+  - `gateway_net` and `gateway_fee` are both called with the same gross amount. **[assumption]** They return `Decimal` values and implement the processor's fee rules.
+  - The reported `fee` is never checked against anything. The fee actually charged is only implied by `gross - actual_net`, so the fee is informational only.
+  - The tolerance is absolute and ignores currency. A zero-decimal currency such as JPY, or a currency with three decimals, may be judged incorrectly.
+
+### `reconcile_with_retry(settlements: list[dict]) -&gt; list[dict]`
+- **Does:** Runs `reconcile_settlement` on each item and returns only the unmatched results.
+- **Inputs:** A list of settlement dicts.
+- **Outputs:** A list of result dicts where `matched` is false. Matched items are dropped, so the caller cannot see the total count from this return value.
+- **Side effects:** None.
+- **Errors:** Any exception from one settlement aborts the whole batch.
+- **Surprises:** The name says "retry", but the function never retries anything. The name should probably be something like `find_mismatches`.
+
+### `reconcile_replay(day: str) -&gt; list[dict]`
+- **Does:** Finds settlement rows for the given day that have no `order_id`, rebuilds an order record from each, validates it and submits it. Its docstring says this is for recovery after an outage.
+- **Inputs:** `day`, passed as a bound parameter to the SQL.
+- **Outputs:** A list of `order_submit(...).model_dump(mode="json")` results, or `[]` when no rows match.
+- **Side effects:**
+  - **Reads:** `db.db_query` selects `id, customer_id, currency, gross, payload_lines` from `settlements`, filtered by `settled_on = ?` and `order_id IS NULL`. **[assumption]** `db_query` uses `?` placeholders and returns dict-like rows, since the code calls `row.get(...)`.
+  - **Writes:** `_submit(record)` creates an order. **[assumption]** This inserts into the orders table.
+  - **Writes not done:** The function never updates `settlements.order_id`.
+- **Errors:** A validation failure from `_checker.check`, or any exception from `_submit`, propagates immediately. Orders already submitted earlier in the loop stay submitted, and the partial result list is lost.
+- **Surprises:**
+  - **Likely bug:** Because `order_id` is never set on the settlement row, running the function twice for the same day submits duplicate orders, unless `order_submit` is idempotent. **[assumption]** I cannot see that from this file.
+  - The SQL selects `payload_lines`, but the record uses the key `lines`. The rename is intentional, but it is easy to get wrong.
+  - `row.get("payload_lines") or []` turns a missing value into an empty list. Whether `RequiredFields` rejects an empty `lines` depends on its implementation. **[assumption]**
+  - `gross` is selected but not used. The rebuilt order carries no amount, so the amount must come from the lines. **[assumption]** `order_submit` may compute totals from the lines.
+  - The record's `id` is the settlement id. Whether that collides with order ids depends on the orders schema. **[assumption]**
+
+### `reconcile_day(day: str) -&gt; dict`
+- **Does:** Loads all settlements for the day, runs the mismatch check on them, and returns counts.
+- **Inputs:** `day`.
+- **Outputs:** `{"day": day, "checked": n, "mismatched": m}`.
+- **Side effects:** A read only. It runs `db.db_query` on `settlements`.
+- **Errors:** Raises `UpstreamError("no settlement file for that day", context={"day": day})` when no rows exist. **[assumption]** `UpstreamError` accepts `context` as a keyword and maps to a server-side error response.
+- **Surprises:**
+  - The error message says "settlement file", but the code queries the database. The message and the check are about different things.
+  - "No rows" is reported as an upstream fault. A missing day in our own database arguably isn't an upstream problem, so the error type may be wrong.
+  - The mismatch details are computed and then thrown away. The caller gets only counts, not which settlements failed.
+  - This is the only function without a docstring.
+
+## Things to check first
+1. **`reconcile_replay` can duplicate orders** because it never marks the settlement as handled. This is the most serious issue in the file. Check whether `order_submit` is idempotent.
+2. **The tolerance ignores currency**, and the fee is never verified.
+3. **Naming:** `reconcile_with_retry` does not retry, and `reconcile_day` says "file" when it queries the database.
+4. **Results are discarded:** `reconcile_day` throws away the mismatch details, and `reconcile_with_retry` does not report the total count.</pre>
+<h3>Verification of each claim</h3>
+<table>
+  <tr><th style="width:40%">AI claim</th><th style="width:12%">Verdict</th><th>Evidence from the code</th></tr>
+  <tr><td><code>reconcile_settlement</code> is pure. Amounts go through <code>Decimal(str(…))</code>; match if |delta| ≤ 0.01</td><td class="v-ok">Correct</td><td><code>gateway_fee</code>/<code>gateway_net</code> only do arithmetic (gateway.py lines 24–36). No I/O.</td></tr>
+  <tr><td>Errors: <code>KeyError</code> / <code>InvalidOperation</code>; "nothing is caught"</td><td class="v-part">Incomplete</td><td>It also raises <code>ValidationError("unsupported currency")</code> from <code>gateway_fee</code> for any currency other than GBP/EUR/USD/SEK.</td></tr>
+  <tr><td>The tolerance ignores currency, so JPY may be misjudged</td><td class="v-part">Moot</td><td>JPY never reaches the comparison. <code>gateway_fee(…, "JPY")</code> raises <code>ValidationError</code> first (verify_claims #6).</td></tr>
+  <tr><td><code>reconcile_with_retry</code> never retries</td><td class="v-ok">Correct</td><td>One loop, no retry logic. The name is misleading.</td></tr>
+  <tr><td>[assumption] <code>db_query</code> uses <code>?</code> placeholders and returns dict rows</td><td class="v-ok">Correct</td><td>db.py lines 25–31: sqlite3 <code>conn.execute(sql, params)</code> → <code>[dict(row) …]</code>.</td></tr>
+  <tr><td>[assumption] <code>_submit(record)</code> inserts into the orders table, so re-running replay <b>duplicates orders</b> (its "most serious issue")</td><td class="v-bad">Wrong</td><td><code>order_submit</code> makes no database call. It only builds a pydantic <code>Order</code> (verify_claims #7). The real issue is the opposite: replay <b>persists nothing</b> and never sets <code>settlements.order_id</code>, so rebuilt orders exist only in the return value.</td></tr>
+  <tr><td>[assumption] whether <code>RequiredFields</code> rejects an empty <code>lines</code></td><td class="v-ok">Resolved</td><td>It rejects falsy values (protocols.py). So <code>payload_lines or []</code> raises <code>ValidationError(missing: ['lines'])</code> (verify_claims #5), and one empty row aborts the whole replay.</td></tr>
+  <tr><td><code>gross</code> is selected in replay but not used</td><td class="v-ok">Correct</td><td>The record is built from id, customer_id, currency and lines only.</td></tr>
+  <tr><td>[assumption] <code>UpstreamError</code> maps to a server-side error</td><td class="v-ok">Correct</td><td>main.py <code>_STATUS_FOR</code>: <code>UpstreamError → 502</code>.</td></tr>
+  <tr><td><code>reconcile_day</code> discards mismatch details and is the only function without a docstring</td><td class="v-ok">Correct</td><td>It returns counts only. The other three functions have docstrings.</td></tr>
+</table>
+<div class="box warn">
+  <b>Takeaway.</b> Asking the model to tag assumptions worked: every claim it got wrong was one it had marked <b>[assumption]</b> or one it had never been shown. But the
+  headline finding ("duplicates orders") was built on a wrong assumption about <code>order_submit</code>. If I had acted on it without opening
+  <code>service.py</code>, I would have "fixed" a problem that doesn't exist and missed the real one. Chat output is a proposal until it's checked.
+</div>
+
+<h2>9. Summary</h2>
+<ul>
+  <li><b>Weak prompts make the model guess:</b> the spec (pair 1), the scope (pair 2) and the audience (pair 3). Its guesses were reasonable, which is what makes them dangerous.</li>
+  <li><b>Intent plus the source of truth plus a worked example removed the guessing.</b> Constraints kept the diff small. A definition of done made the answer reviewable.</li>
+  <li><b>A hypothesis-driven debugging prompt</b> got the model to trace the code and rule out alternatives instead of agreeing with me. I still confirmed it with failing-then-passing tests in both versions and a live API call.</li>
+  <li><b>Improved prompts can still be wrong.</b> Two of mine had errors: a contradictory example and a wrong logger name. They only came out because I asked the model to report contradictions and then checked them.</li>
+</ul>
+
+</body>
+</html>

@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Week 2 Prompt Teardown</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --ink:#1b1f24; --muted:#57606a; --line:#d0d7de; --accent:#0f7b4f; --soft:#f3f6f4; --warn:#9a3412; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.5 "Segoe UI", Arial, sans-serif; color: var(--ink); background:#fff; margin:0; }
+  h1 { font-size: 20pt; margin: 0 0 2mm; }
+  h2 { font-size: 13.5pt; margin: 7mm 0 2.5mm; padding-bottom: 1.5mm; border-bottom: 2px solid var(--accent); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 2.5mm; padding-left: 5mm; }
+  li { margin-bottom: 1mm; }
+  code { font: 9pt Consolas, "Courier New", monospace; background: #eef1f4; padding: 0 1mm; border-radius: 2px; }
+  pre { font: 8pt/1.35 Consolas, "Courier New", monospace; background: #0d1117; color: #e6edf3; padding: 3mm 4mm;
+        border-radius: 4px; white-space: pre-wrap; word-break: break-word; margin: 0 0 3mm; }
+  pre.prompt { background: #f6f8fa; color: #1b1f24; border: 1px solid var(--line); border-left: 3px solid #2563eb; }
+  pre.out { border-left: 3px solid #7c3aed; }
+  pre .ok { color: #3fb950; } pre .bad { color: #ff7b72; } pre .dim { color: #8b949e; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 3mm; font-size: 9.3pt; }
+  tr { break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 1.6mm 2.2mm; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  .meta { color: var(--muted); font-size: 9.5pt; margin-bottom: 4mm; }
+  .meta a { color: var(--accent); }
+  .box { background: var(--soft); border-left: 3px solid var(--accent); padding: 2.5mm 3.5mm; margin: 0 0 3mm; break-inside: avoid; }
+  .box.warn { border-left-color: var(--warn); background: #fff7ed; }
+  .tag { display:inline-block; font-weight:700; font-size:8pt; padding:.3mm 1.8mm; border-radius:10px; color:#fff; }
+  .t-in { background:#2563eb; } .t-out { background:#7c3aed; }
+  .v-ok { color:#0f7b4f; font-weight:700; } .v-bad { color:#b91c1c; font-weight:700; } .v-part { color:#b45309; font-weight:700; }
+  .checklist td:first-child { width: 8mm; text-align:center; font-weight:700; color: var(--accent); }
+  .lbl { font-size: 8.5pt; color: var(--muted); margin: 2mm 0 1mm; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
+</style>
+</head>
+<body>
+
+<h1>Week 2: Prompt Teardown</h1>
+<div class="meta">
+  AI in Software Engineering · AI Colony Academy<br>
+  Repo: <a href="https://github.com/Mi-kami/ai-for-se-starter">github.com/Mi-kami/ai-for-se-starter</a> (Colony Orders). All prompts, raw outputs and evidence are in
+  <a href="https://github.com/Mi-kami/ai-for-se-starter/tree/main/submissions/week2">submissions/week2/</a>
+</div>
+
+<div class="box">
+  <b>How the prompts were run.</b> I ran every prompt in a <b>new chat session</b> using <b>Claude Haiku</b>, started from Claude Code.
+  These sessions had no tools and could not open the repo, so each model saw only the prompt text. Every prompt began with the same fixed
+  line: <i>"act as a plain chat assistant, do not use any tools"</i>.
+  <ul style="margin-top:1.5mm">
+    <li><b>Same model for each pair.</b> The weak and improved prompts in a pair went to the same model, so the prompt is the only thing that changes.</li>
+    <li><b>Outputs are word for word.</b> Each output below is copied exactly from the model's reply.</li>
+    <li><b>Three re-runs.</b> Three runs (1-weak, 3-weak, 3-improved) finished without returning their answer to me. I re-ran them once with the identical prompt text and used those answers.</li>
+    <li><b>One leak.</b> These sessions automatically see a short snapshot of the workspace, such as <code>git status</code>. One answer refers to it.</li>
+  </ul>
+</div>
+
+<h2>Checklist: where each requirement is answered</h2>
+<table class="checklist">
+  <tr><th>✓</th><th>Requirement</th><th>Where</th></tr>
+  <tr><td>✓</td><td>1. The vague prompt and the model's output</td><td>§2</td></tr>
+  <tr><td>✓</td><td>2. The improved prompt (intent, context, example, constraints, definition of done) and the model's output</td><td>§3</td></tr>
+  <tr><td>✓</td><td>3. Short explanation of what changed between the prompts: what the AI guessed, what I constrained, how I verified</td><td>§4</td></tr>
+  <tr><td>✓</td><td>4. Debugging hypothesis, the evidence used, and the final fix (applied, plus regression tests, in both the Python and JS versions)</td><td>§5</td></tr>
+  <tr><td>✓</td><td>5. A rule that could have been lost if I over-dumped context</td><td>§6</td></tr>
+  <tr><td>✓</td><td>Activity 1–2: rewrite three weak prompts (intent, constraints, example) and save both outputs</td><td>§2–3 and §7 (pairs 2 and 3)</td></tr>
+  <tr><td>✓</td><td>Activity 3: use chat to explain an unfamiliar file, then verify it against the code</td><td>§8</td></tr>
+  <tr><td>✓</td><td>Stretch: a debugging prompt that includes the error, the relevant code and a hypothesis</td><td>§5</td></tr>
+</table>
+
+<h2>1. The target: a pricing bug in <code>tier_discount_for</code></h2>
+<p>
+  <code>python/src/orders/pricing.py</code> has a docstring ("the pricing sheet") saying volume tiers are
+  <b>inclusive of both bounds</b>: 1–9 get 0%, 10–49 get 5%, 50–199 get 12%, and 200 or more get 20%. But the code checks <code>if quantity &gt; 50</code>.
+  So an order of exactly 50 units at £10.00 costs <b>£475.00</b> instead of <b>£440.00</b>. The test suite still passes because it checks 49 and 199 but never 50.
+  The JavaScript port (<code>js/src/orders/pricing.js</code>) has the same bug.
+</p>
+
+<h2>2. Checkpoint item 1: the vague prompt and its output</h2>
+<div class="lbl"><span class="tag t-in">PROMPT</span> prompts/1-weak.md</div>
+<pre class="prompt"><!--INC:prompts/1-weak.md--></pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/1-weak.md (Claude Haiku, verbatim)</div>
+<pre class="out"><!--INC:outputs/1-weak.md--></pre>
+
+<h2>3. Checkpoint item 2: the improved prompt and its output</h2>
+<div class="lbl"><span class="tag t-in">PROMPT</span> prompts/1-improved.md</div>
+<pre class="prompt"><!--INC:prompts/1-improved.md--></pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/1-improved.md (Claude Haiku, verbatim)</div>
+<pre class="out"><!--INC:outputs/1-improved.md--></pre>
+
+<h2>4. Checkpoint item 3: what changed between the two prompts, and why it worked better</h2>
+<table>
+  <tr><th style="width:21%">Element</th><th style="width:30%">Weak prompt</th><th>Improved prompt, and its effect on the output</th></tr>
+  <tr><td><b>Intent</b></td><td>"buggy, fix it". It doesn't say what is wrong.</td><td>A concrete symptom: 50 × £10 charged £475, should be £440. The model knew which behaviour to fix, not just that something was off somewhere.</td></tr>
+  <tr><td><b>Relevant context</b></td><td>The function only.</td><td>Added the pricing sheet (the source of truth) and the existing test. This let the model call <code>&gt; 50</code> definitely wrong instead of "probably", and explain why the tests stayed green.</td></tr>
+  <tr><td><b>Example</b></td><td>None.</td><td><code>49 → 0.05</code>, <code>50 → 0.12</code>, <code>line_total(10.00, 50) → 440.00</code>. These became the regression tests.</td></tr>
+  <tr><td><b>Constraints</b></td><td>None.</td><td>Smallest diff, keep the signature and the <code>ValidationError</code>, <code>Decimal</code> from strings, pytest style. The model changed one character and kept the <code>line_total</code> check as a separate test (one behaviour per test).</td></tr>
+  <tr><td><b>Definition of done</b></td><td>None.</td><td>Fix, test change, root cause, assumptions. The output had all four sections; the weak output had no test and no root cause.</td></tr>
+</table>
+<p><b>What the AI guessed (weak run):</b></p>
+<ul>
+  <li>It guessed the intended tiers from the neighbouring <code>&gt;=</code> checks.</li>
+  <li>It then hedged: <i>"If the spec really says 'more than 50'… the function is correct as written."</i> Without the pricing sheet it couldn't know whether 50 belongs in the 12% tier.</li>
+  <li>It found the right line, but it was a guess I would have had to confirm myself.</li>
+</ul>
+<p><b>What I constrained (improved run):</b></p>
+<ul>
+  <li>The source of truth.</li>
+  <li>Worked numbers.</li>
+  <li>The size of the change.</li>
+  <li>Money type and test style.</li>
+  <li>The shape of the answer, including an instruction to say so if my description contradicted the code instead of guessing.</li>
+</ul>
+<p><b>How I verified it:</b></p>
+<ul>
+  <li>I did not trust either output on its own.</li>
+  <li>I wrote the regression tests first and watched them fail for the expected reason (§5): 2 failed in pytest, 2 failed in vitest.</li>
+  <li>I applied the one-character fix and re-ran both full suites (pytest 44 passed, vitest 43 passed).</li>
+  <li>I posted the customer's order to the API: total = 440.00.</li>
+</ul>
+
+<h2>5. Checkpoint item 4: debugging with a stated hypothesis</h2>
+<p><b>Hypothesis:</b> <code>quantity &gt; 50</code> is exclusive, so 50 skips the 12% branch and falls through to <code>&gt;= 10</code>, which returns 5%.
+The prompt asks the model to <b>test</b> this against the code, not just agree. It also asks the model to rule out two competing explanations (rounding in <code>line_total</code>, and wrong values in the unused <code>TIERS</code> table) and to check every other tier boundary.</p>
+<div class="lbl">Evidence 1: the failing tests I added first (python/tests/test_pricing.py: a <code>(50, "0.12")</code> case and a <code>line_total(10.00, 50) == 440.00</code> test)</div>
+<pre><span class="bad">FAILED tests/test_pricing.py::test_tier_discounts[50-0.12]</span>
+E       AssertionError: assert Decimal('0.05') == Decimal('0.12')
+E        +  where Decimal('0.05') = tier_discount_for(50)
+<span class="bad">FAILED tests/test_pricing.py::test_line_total_gives_fifty_units_the_twelve_percent_discount</span>
+E       AssertionError: assert Decimal('475.00') == Decimal('440.00')
+<span class="bad">======================== 2 failed, 11 passed in 0.61s =========================</span>
+
+<span class="dim"># JS port, same two tests added to js/test/pricing.test.js</span>
+<span class="bad"> FAIL  test/pricing.test.js &gt; pricing &gt; tier discount for a quantity of 50 is 0.12</span>
+<span class="bad"> FAIL  test/pricing.test.js &gt; pricing &gt; line total gives fifty units the twelve percent discount</span>
+      Tests  <span class="bad">2 failed</span> | 11 passed (13)</pre>
+<div class="lbl"><span class="tag t-in">PROMPT</span> prompts/4-debugging.md (error + relevant code + hypothesis)</div>
+<pre class="prompt"><!--INC:prompts/4-debugging.md--></pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/4-debugging.md (Claude Haiku, verbatim)</div>
+<pre class="out"><!--INC:outputs/4-debugging.md--></pre>
+<p><b>Checking the model's reasoning myself:</b></p>
+<ul>
+  <li><b>The trace matches the failures exactly.</b> 0.05 for the rate and 475.00 for the total.</li>
+  <li><b>Rounding is correctly ruled out.</b> 500 × 0.95 = 475 exactly, so <code>quantize</code> changes nothing.</li>
+  <li><b><code>TIERS</code> is correctly ruled out.</b> Its values match the docstring. The model also noted that <code>TIERS</code> is never used, which I confirmed. That duplication is why the bug could exist at all.</li>
+</ul>
+<p><b>Conclusion: hypothesis confirmed. The only wrong boundary is 49/50.</b></p>
+<div class="lbl">Final fix: applied to both implementations, as docs/conventions.md says its rules apply to both</div>
+<pre><span class="dim">--- a/python/src/orders/pricing.py</span>
+<span class="dim">+++ b/python/src/orders/pricing.py</span>
+<span class="bad">-    if quantity &gt; 50:</span>
+<span class="ok">+    if quantity &gt;= 50:</span>
+         return Decimal("0.12")
+<span class="dim">--- a/js/src/orders/pricing.js</span>
+<span class="dim">+++ b/js/src/orders/pricing.js</span>
+<span class="bad">-  if (quantity &gt; 50) {</span>
+<span class="ok">+  if (quantity &gt;= 50) {</span>
+     return new Decimal('0.12');</pre>
+<div class="lbl">After the fix</div>
+<pre>python&gt; pytest -v      <span class="ok">============================= 44 passed in 2.98s ==============================</span>
+js&gt;     npx vitest run      Test Files  <span class="ok">4 passed</span> (4)      Tests  <span class="ok">43 passed</span> (43)
+POST /orders  50 × "10.00"  →  201 Created, total = <span class="ok">440.00</span>   (was 475.00 in Week 1)</pre>
+<p>I deliberately left the optional refactor the model suggested (deriving the function from <code>TIERS</code>) for later. It's a bigger change than the bug needs, and the regression tests now guard the boundary either way.</p>
+
+<h2>6. Checkpoint item 5: a rule that over-dumped context could have buried</h2>
+<div class="box">
+  <p><b>Rule:</b> <i>"The tiers are inclusive of both bounds as written in the pricing sheet."</i> This is one sentence in the docstring of <code>pricing.py</code>.</p>
+  <p><b>The whole bug turns on it.</b> The weak run, without it, could only say 50 is "probably" in the 12% tier, and even suggested <code>&gt; 50</code> might be correct.</p>
+  <p><b>Over-dumping would have buried it.</b> If I had pasted the whole repo (about 40 files) instead of the function, the sheet and the test, that sentence would compete with a lot of evidence that points the other way:</p>
+  <ul>
+    <li>a test suite that passes;</li>
+    <li>the code itself, which says <code>&gt; 50</code>;</li>
+    <li>the JS port, which also says <code>&gt; 50</code> and so looks like a second confirmation;</li>
+    <li>unrelated rules about routers, logging and users.</li>
+  </ul>
+  <p>The model could reasonably have concluded the code was right.</p>
+  <p><b>A second rule nearly got lost the other way.</b> docs/conventions.md says the house rules apply to <b>both</b> <code>python/</code> and <code>js/</code>. My own improved prompt only mentioned Python, so the model fixed Python only. I found the same bug in the JS port with a search, not through the AI.</p>
+  <p><b>Lesson:</b> pick the few lines that decide the answer and state them explicitly, rather than pasting everything and hoping.</p>
+</div>
+
+<h2>7. Activity: two more prompt rewrites</h2>
+
+<h3>Pair 2: <code>order_submit</code> returns <code>"lines": []</code></h3>
+<div class="lbl"><span class="tag t-in">WEAK PROMPT</span> prompts/2-weak.md</div>
+<pre class="prompt"><!--INC:prompts/2-weak.md--></pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/2-weak.md</div>
+<pre class="out"><!--INC:outputs/2-weak.md--></pre>
+<div class="lbl"><span class="tag t-in">IMPROVED PROMPT</span> prompts/2-improved.md</div>
+<pre class="prompt"><!--INC:prompts/2-improved.md--></pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/2-improved.md</div>
+<pre class="out"><!--INC:outputs/2-improved.md--></pre>
+<p><b>What changed, and the effect.</b> The weak prompt never said what "not working right" meant, so the model guessed. It found <code>lines=[]</code> but also:</p>
+<ul>
+  <li>changed <code>currency</code> handling without being asked (scope creep);</li>
+  <li>suggested reworking <code>placed_at</code>;</li>
+  <li>gave no test.</li>
+</ul>
+<p>The improved prompt gave the symptom, the models, the callers (string prices), an exact expected response and a definition of done. The result was a one-line change, a regression test, and a thought-through list of edge cases.</p>
+<p><b>Verified</b> (<code>evidence/verify_claims.py</code>; this fix was <i>not</i> applied to the repo):</p>
+<ul>
+  <li>Both fixes produce <code>[{"sku": "a", "quantity": 2, "unit_price": "7.50"}]</code>. Pydantic does coerce dicts.</li>
+  <li>An invalid line raises <b>pydantic's</b> <code>ValidationError</code>. That breaks the house rule that errors crossing a boundary must be <code>AppError</code> subclasses, which I didn't put in the prompt.</li>
+  <li>The suggested test imports <code>from orders.service</code>. This repo uses <code>from src.orders…</code>. The model flagged that as an assumption, and it was wrong.</li>
+</ul>
+
+<h3>Pair 3: add logging to <code>reconcile_day</code></h3>
+<div class="lbl"><span class="tag t-in">WEAK PROMPT</span> prompts/3-weak.md</div>
+<pre class="prompt"><!--INC:prompts/3-weak.md--></pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/3-weak.md</div>
+<pre class="out"><!--INC:outputs/3-weak.md--></pre>
+<div class="lbl"><span class="tag t-in">IMPROVED PROMPT</span> prompts/3-improved.md</div>
+<pre class="prompt"><!--INC:prompts/3-improved.md--></pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/3-improved.md</div>
+<pre class="out"><!--INC:outputs/3-improved.md--></pre>
+<p><b>What changed, and the effect.</b> With no intent, the weak run logged "everything":</p>
+<ul>
+  <li>a start line, a DEBUG line and a finish line on every run;</li>
+  <li>a missing file at ERROR;</li>
+  <li>its own <code>key=value</code> style.</li>
+</ul>
+<p>The improved prompt named the reader (on-call), the house logging rules, an example line, levels and a no-customer-data rule. The output emits exactly one line per outcome and lists all three.</p>
+<p><b>It also found two mistakes in my prompt</b>, and I verified both:</p>
+<ol>
+  <li>My example shows <code>INFO</code> for a run with 3 mismatches, which contradicts my own "WARNING when there are mismatches" rule.</li>
+  <li>It questioned the logger name. I checked: <code>src.payments.reconcile.__name__</code> is <code>src.payments.reconcile</code>, not <code>payments.reconcile</code> as my example assumed.</li>
+</ol>
+<p><b>Lesson:</b> examples are part of the spec, so they need checking too.</p>
+
+<h2>8. Activity: chat explanation of an unfamiliar file, verified against the code</h2>
+<p>I hadn't opened <code>python/src/payments/reconcile.py</code> before. I asked for a function-by-function explanation and told the model to tag anything it couldn't see as <b>[assumption]</b>.</p>
+<div class="lbl"><span class="tag t-in">PROMPT</span> prompts/5-explain-file.md (file body omitted here; it is the full file)</div>
+<pre class="prompt"><!--INC-HEAD:prompts/5-explain-file.md--></pre>
+<div class="lbl"><span class="tag t-out">OUTPUT</span> outputs/5-explain-file.md</div>
+<pre class="out"><!--INC:outputs/5-explain-file.md--></pre>
+<h3>Verification of each claim</h3>
+<table>
+  <tr><th style="width:40%">AI claim</th><th style="width:12%">Verdict</th><th>Evidence from the code</th></tr>
+  <tr><td><code>reconcile_settlement</code> is pure. Amounts go through <code>Decimal(str(…))</code>; match if |delta| ≤ 0.01</td><td class="v-ok">Correct</td><td><code>gateway_fee</code>/<code>gateway_net</code> only do arithmetic (gateway.py lines 24–36). No I/O.</td></tr>
+  <tr><td>Errors: <code>KeyError</code> / <code>InvalidOperation</code>; "nothing is caught"</td><td class="v-part">Incomplete</td><td>It also raises <code>ValidationError("unsupported currency")</code> from <code>gateway_fee</code> for any currency other than GBP/EUR/USD/SEK.</td></tr>
+  <tr><td>The tolerance ignores currency, so JPY may be misjudged</td><td class="v-part">Moot</td><td>JPY never reaches the comparison. <code>gateway_fee(…, "JPY")</code> raises <code>ValidationError</code> first (verify_claims #6).</td></tr>
+  <tr><td><code>reconcile_with_retry</code> never retries</td><td class="v-ok">Correct</td><td>One loop, no retry logic. The name is misleading.</td></tr>
+  <tr><td>[assumption] <code>db_query</code> uses <code>?</code> placeholders and returns dict rows</td><td class="v-ok">Correct</td><td>db.py lines 25–31: sqlite3 <code>conn.execute(sql, params)</code> → <code>[dict(row) …]</code>.</td></tr>
+  <tr><td>[assumption] <code>_submit(record)</code> inserts into the orders table, so re-running replay <b>duplicates orders</b> (its "most serious issue")</td><td class="v-bad">Wrong</td><td><code>order_submit</code> makes no database call. It only builds a pydantic <code>Order</code> (verify_claims #7). The real issue is the opposite: replay <b>persists nothing</b> and never sets <code>settlements.order_id</code>, so rebuilt orders exist only in the return value.</td></tr>
+  <tr><td>[assumption] whether <code>RequiredFields</code> rejects an empty <code>lines</code></td><td class="v-ok">Resolved</td><td>It rejects falsy values (protocols.py). So <code>payload_lines or []</code> raises <code>ValidationError(missing: ['lines'])</code> (verify_claims #5), and one empty row aborts the whole replay.</td></tr>
+  <tr><td><code>gross</code> is selected in replay but not used</td><td class="v-ok">Correct</td><td>The record is built from id, customer_id, currency and lines only.</td></tr>
+  <tr><td>[assumption] <code>UpstreamError</code> maps to a server-side error</td><td class="v-ok">Correct</td><td>main.py <code>_STATUS_FOR</code>: <code>UpstreamError → 502</code>.</td></tr>
+  <tr><td><code>reconcile_day</code> discards mismatch details and is the only function without a docstring</td><td class="v-ok">Correct</td><td>It returns counts only. The other three functions have docstrings.</td></tr>
+</table>
+<div class="box warn">
+  <b>Takeaway.</b> Asking the model to tag assumptions worked: every claim it got wrong was one it had marked <b>[assumption]</b> or one it had never been shown. But the
+  headline finding ("duplicates orders") was built on a wrong assumption about <code>order_submit</code>. If I had acted on it without opening
+  <code>service.py</code>, I would have "fixed" a problem that doesn't exist and missed the real one. Chat output is a proposal until it's checked.
+</div>
+
+<h2>9. Summary</h2>
+<ul>
+  <li><b>Weak prompts make the model guess:</b> the spec (pair 1), the scope (pair 2) and the audience (pair 3). Its guesses were reasonable, which is what makes them dangerous.</li>
+  <li><b>Intent plus the source of truth plus a worked example removed the guessing.</b> Constraints kept the diff small. A definition of done made the answer reviewable.</li>
+  <li><b>A hypothesis-driven debugging prompt</b> got the model to trace the code and rule out alternatives instead of agreeing with me. I still confirmed it with failing-then-passing tests in both versions and a live API call.</li>
+  <li><b>Improved prompts can still be wrong.</b> Two of mine had errors: a contradictory example and a wrong logger name. They only came out because I asked the model to report contradictions and then checked them.</li>
+</ul>
+
+</body>
+</html>

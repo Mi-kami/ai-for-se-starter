@@ -10,6 +10,7 @@ describe('pricing', () => {
     [9, '0.00'],
     [10, '0.05'],
     [49, '0.05'],
+    [50, '0.12'],
     [199, '0.12'],
     [200, '0.20'],
     [5000, '0.20'],
@@ -23,6 +24,10 @@ describe('pricing', () => {
 
   it('line total applies the discount', () => {
     expect(lineTotal(new Decimal('10.00'), 10).eq(new Decimal('95.00'))).toBe(true);
+  });
+
+  it('line total gives fifty units the twelve percent discount', () => {
+    expect(lineTotal(new Decimal('10.00'), 50).eq(new Decimal('440.00'))).toBe(true);
   });
 
   it('line total rounds half up', () => {

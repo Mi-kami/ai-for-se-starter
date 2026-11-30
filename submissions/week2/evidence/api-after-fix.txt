@@ -1,0 +1,2 @@
+POST /orders  {"lines":[{"sku":"widget","quantity":50,"unit_price":"10.00"}]}  (FastAPI TestClient, after the fix)
+-> 201 Created, total = 440.00

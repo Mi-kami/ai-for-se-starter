@@ -1,0 +1,7 @@
+1. current order_submit lines: []
+2. weak fix (lines=lines, raw dicts) -> [{'sku': 'a', 'quantity': 2, 'unit_price': '7.50'}]
+3. improved fix (model_validate) -> [{'sku': 'a', 'quantity': 2, 'unit_price': '7.50'}]
+4. invalid line raises: pydantic_core._pydantic_core.ValidationError
+5. RequiredFields rejects empty lines: {'missing': ['lines']}
+6. JPY settlement -> ValidationError unsupported currency
+7. order_submit touches db: False
