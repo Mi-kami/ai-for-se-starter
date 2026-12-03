@@ -9,12 +9,11 @@ The tiers are inclusive of both bounds as written in the pricing sheet:
     200 +      20%
 """
 
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 
+from ..common.money import money_round
 from ..errors import ValidationError
 from ..protocols import OrderValidator
-
-_CENTS = Decimal("0.01")
 
 TIERS = (
     (1, 9, Decimal("0.00")),
@@ -42,7 +41,7 @@ def line_total(unit_price: Decimal, quantity: int) -> Decimal:
     gross = Decimal(unit_price) * quantity
     discount = tier_discount_for(quantity)
     net = gross * (Decimal("1") - discount)
-    return net.quantize(_CENTS, rounding=ROUND_HALF_UP)
+    return money_round(net)
 
 
 def order_total(lines: list[dict]) -> Decimal:
@@ -50,7 +49,7 @@ def order_total(lines: list[dict]) -> Decimal:
     total = Decimal("0")
     for line in lines:
         total += line_total(Decimal(str(line["unit_price"])), int(line["quantity"]))
-    return total.quantize(_CENTS, rounding=ROUND_HALF_UP)
+    return money_round(total)
 
 
 def order_price_check(payload: dict, validator: OrderValidator) -> Decimal:

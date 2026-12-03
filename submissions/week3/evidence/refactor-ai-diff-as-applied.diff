@@ -1,0 +1,142 @@
+diff --git a/python/src/common/money.py b/python/src/common/money.py
+new file mode 100644
+index 0000000..3a92ee5
+--- /dev/null
++++ b/python/src/common/money.py
+@@ -0,0 +1,10 @@
++"""Money helpers shared across packages."""
++
++from decimal import ROUND_HALF_UP, Decimal
++
++_CENTS = Decimal("0.01")
++
++
++def money_round(amount: Decimal) -> Decimal:
++    """Round an amount half-up to the minor unit (two decimal places)."""
++    return Decimal(amount).quantize(_CENTS, rounding=ROUND_HALF_UP)
+diff --git a/python/src/orders/pricing.py b/python/src/orders/pricing.py
+index 6674ff6..fd4684a 100644
+--- a/python/src/orders/pricing.py
++++ b/python/src/orders/pricing.py
+@@ -9,13 +9,12 @@ The tiers are inclusive of both bounds as written in the pricing sheet:
+     200 +      20%
+ """
+ 
+-from decimal import ROUND_HALF_UP, Decimal
++from decimal import Decimal
+ 
++from ..common.money import money_round
+ from ..errors import ValidationError
+ from ..protocols import OrderValidator
+ 
+-_CENTS = Decimal("0.01")
+-
+ TIERS = (
+     (1, 9, Decimal("0.00")),
+     (10, 49, Decimal("0.05")),
+@@ -42,7 +41,7 @@ def line_total(unit_price: Decimal, quantity: int) -> Decimal:
+     gross = Decimal(unit_price) * quantity
+     discount = tier_discount_for(quantity)
+     net = gross * (Decimal("1") - discount)
+-    return net.quantize(_CENTS, rounding=ROUND_HALF_UP)
++    return money_round(net)
+ 
+ 
+ def order_total(lines: list[dict]) -> Decimal:
+@@ -50,7 +49,7 @@ def order_total(lines: list[dict]) -> Decimal:
+     total = Decimal("0")
+     for line in lines:
+         total += line_total(Decimal(str(line["unit_price"])), int(line["quantity"]))
+-    return total.quantize(_CENTS, rounding=ROUND_HALF_UP)
++    return money_round(total)
+ 
+ 
+ def order_price_check(payload: dict, validator: OrderValidator) -> Decimal:
+diff --git a/python/src/payments/gateway.py b/python/src/payments/gateway.py
+index d29a649..a8efe92 100644
+--- a/python/src/payments/gateway.py
++++ b/python/src/payments/gateway.py
+@@ -3,12 +3,11 @@
+ This is the live client. Anything in payments_legacy/ is not.
+ """
+ 
+-from decimal import ROUND_HALF_UP, Decimal
++from decimal import Decimal
+ 
++from ..common.money import money_round
+ from ..errors import UpstreamError, ValidationError
+ 
+-_CENTS = Decimal("0.01")
+-
+ SUPPORTED_CURRENCIES = ("GBP", "EUR", "USD", "SEK")
+ 
+ # Fee schedule agreed with the processor in 2024: percentage plus a fixed part.
+@@ -27,13 +26,13 @@ def gateway_fee(amount: Decimal, currency: str) -> Decimal:
+     if currency not in SUPPORTED_CURRENCIES:
+         raise ValidationError("unsupported currency", context={"currency": currency})
+     fee = Decimal(amount) * FEE_RATE + FEE_FIXED[currency]
+-    return fee.quantize(_CENTS, rounding=ROUND_HALF_UP)
++    return money_round(fee)
+ 
+ 
+ def gateway_net(amount: Decimal, currency: str) -> Decimal:
+     """What lands in our account after the processor takes its cut."""
+     net = Decimal(amount) - gateway_fee(amount, currency)
+-    return net.quantize(_CENTS, rounding=ROUND_HALF_UP)
++    return money_round(net)
+ 
+ 
+ def gateway_charge(customer_id: str, amount: Decimal, currency: str) -> dict:
+@@ -43,7 +42,7 @@ def gateway_charge(customer_id: str, amount: Decimal, currency: str) -> dict:
+     fee = gateway_fee(amount, currency)
+     return {
+         "customer_id": customer_id,
+-        "amount": str(Decimal(amount).quantize(_CENTS, rounding=ROUND_HALF_UP)),
++        "amount": str(money_round(amount)),
+         "currency": currency.upper(),
+         "fee": str(fee),
+         "net": str(gateway_net(amount, currency)),
+@@ -57,7 +56,7 @@ def gateway_refund(charge_id: str, amount: Decimal, currency: str) -> dict:
+         raise UpstreamError("refund needs a charge id")
+     return {
+         "charge_id": charge_id,
+-        "amount": str(Decimal(amount).quantize(_CENTS, rounding=ROUND_HALF_UP)),
++        "amount": str(money_round(amount)),
+         "currency": currency.upper(),
+         "fee_returned": "0.00",
+         "status": "refunded",
+diff --git a/python/tests/test_money.py b/python/tests/test_money.py
+new file mode 100644
+index 0000000..c48e5af
+--- /dev/null
++++ b/python/tests/test_money.py
+@@ -0,0 +1,29 @@
++from decimal import Decimal
++
++from src.common.money import money_round
++
++
++def test_money_round_rounds_half_up():
++    assert money_round(Decimal("3.335")) == Decimal("3.34")
++
++
++def test_money_round_rounds_down_below_half():
++    assert money_round(Decimal("3.334")) == Decimal("3.33")
++
++
++def test_money_round_rounds_negative_half_away_from_zero():
++    assert money_round(Decimal("-3.335")) == Decimal("-3.34")
++
++
++def test_money_round_pads_to_two_decimal_places():
++    result = money_round(Decimal("2.5"))
++    assert result == Decimal("2.50")
++    assert result.as_tuple().exponent == -2
++
++
++def test_money_round_leaves_exact_cents_unchanged():
++    assert money_round(Decimal("3.33")) == Decimal("3.33")
++
++
++def test_money_round_returns_zero_as_two_places():
++    assert money_round(Decimal("0")) == Decimal("0.00")

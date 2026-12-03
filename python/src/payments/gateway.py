@@ -3,11 +3,10 @@
 This is the live client. Anything in payments_legacy/ is not.
 """
 
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 
+from ..common.money import money_round
 from ..errors import UpstreamError, ValidationError
-
-_CENTS = Decimal("0.01")
 
 SUPPORTED_CURRENCIES = ("GBP", "EUR", "USD", "SEK")
 
@@ -27,13 +26,13 @@ def gateway_fee(amount: Decimal, currency: str) -> Decimal:
     if currency not in SUPPORTED_CURRENCIES:
         raise ValidationError("unsupported currency", context={"currency": currency})
     fee = Decimal(amount) * FEE_RATE + FEE_FIXED[currency]
-    return fee.quantize(_CENTS, rounding=ROUND_HALF_UP)
+    return money_round(fee)
 
 
 def gateway_net(amount: Decimal, currency: str) -> Decimal:
     """What lands in our account after the processor takes its cut."""
     net = Decimal(amount) - gateway_fee(amount, currency)
-    return net.quantize(_CENTS, rounding=ROUND_HALF_UP)
+    return money_round(net)
 
 
 def gateway_charge(customer_id: str, amount: Decimal, currency: str) -> dict:
@@ -43,7 +42,7 @@ def gateway_charge(customer_id: str, amount: Decimal, currency: str) -> dict:
     fee = gateway_fee(amount, currency)
     return {
         "customer_id": customer_id,
-        "amount": str(Decimal(amount).quantize(_CENTS, rounding=ROUND_HALF_UP)),
+        "amount": str(money_round(amount)),
         "currency": currency.upper(),
         "fee": str(fee),
         "net": str(gateway_net(amount, currency)),
@@ -57,7 +56,7 @@ def gateway_refund(charge_id: str, amount: Decimal, currency: str) -> dict:
         raise UpstreamError("refund needs a charge id")
     return {
         "charge_id": charge_id,
-        "amount": str(Decimal(amount).quantize(_CENTS, rounding=ROUND_HALF_UP)),
+        "amount": str(money_round(amount)),
         "currency": currency.upper(),
         "fee_returned": "0.00",
         "status": "refunded",
