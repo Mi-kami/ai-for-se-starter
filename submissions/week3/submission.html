@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Week 3 In-Editor AI Assistance</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --ink:#1b1f24; --muted:#57606a; --line:#d0d7de; --accent:#0f7b4f; --soft:#f3f6f4; --warn:#9a3412; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.5 "Segoe UI", Arial, sans-serif; color: var(--ink); background:#fff; margin:0; }
+  h1 { font-size: 20pt; margin: 0 0 2mm; }
+  h2 { font-size: 13.5pt; margin: 7mm 0 2.5mm; padding-bottom: 1.5mm; border-bottom: 2px solid var(--accent); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 2.5mm; padding-left: 5mm; }
+  li { margin-bottom: 1mm; }
+  code { font: 9pt Consolas, "Courier New", monospace; background: #eef1f4; padding: 0 1mm; border-radius: 2px; }
+  pre { font: 8pt/1.35 Consolas, "Courier New", monospace; background: #0d1117; color: #e6edf3; padding: 3mm 4mm;
+        border-radius: 4px; white-space: pre-wrap; word-break: break-word; margin: 0 0 3mm; }
+  pre.prompt { background: #f6f8fa; color: #1b1f24; border: 1px solid var(--line); border-left: 3px solid #2563eb; }
+  pre.out { border-left: 3px solid #7c3aed; }
+  pre .ok { color: #3fb950; } pre .bad { color: #ff7b72; } pre .dim { color: #8b949e; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 3mm; font-size: 9.3pt; }
+  tr { break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 1.6mm 2.2mm; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  .meta { color: var(--muted); font-size: 9.5pt; margin-bottom: 4mm; }
+  .meta a { color: var(--accent); }
+  .box { background: var(--soft); border-left: 3px solid var(--accent); padding: 2.5mm 3.5mm; margin: 0 0 3mm; break-inside: avoid; }
+  .box.warn { border-left-color: var(--warn); background: #fff7ed; }
+  .tag { display:inline-block; font-weight:700; font-size:8pt; padding:.3mm 1.8mm; border-radius:10px; color:#fff; }
+  .t-in { background:#2563eb; } .t-out { background:#7c3aed; }
+  .v-ok { color:#0f7b4f; font-weight:700; } .v-bad { color:#b91c1c; font-weight:700; } .v-part { color:#b45309; font-weight:700; }
+  .checklist td:first-child { width: 8mm; text-align:center; font-weight:700; color: var(--accent); }
+  .lbl { font-size: 8.5pt; color: var(--muted); margin: 2mm 0 1mm; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
+</style>
+</head>
+<body>
+
+<h1>Week 3: In-Editor AI Assistance</h1>
+<div class="meta">
+  AI in Software Engineering · AI Colony Academy<br>
+  Repo: <a href="https://github.com/Mi-kami/ai-for-se-starter">github.com/Mi-kami/ai-for-se-starter</a> (Colony Orders) ·
+  Branch / PR: <a href="https://github.com/Mi-kami/ai-for-se-starter/compare/main...week3-refactor">week3-refactor → main</a> ·
+  All prompts, raw outputs and evidence are in
+  <a href="https://github.com/Mi-kami/ai-for-se-starter/tree/week3-refactor/submissions/week3">submissions/week3/</a>
+</div>
+
+<div class="box warn">
+  <b>Tooling note: no inline ghost text.</b> The AI assistant I used is <b>Claude Code</b>, running as a VS Code extension. It works through a chat
+  and agent panel inside the editor. It does <b>not</b> show the grey inline completions that Copilot does, and I had no inline-completion extension installed.
+  So the "comment, then suggestion" loop below happened in the editor's chat panel: the AI got the in-file comment or docstring as its prompt,
+  and its code was applied to the file and reviewed there. The comparison still measures what the exercise asks for: how much the
+  <i>wording of the in-editor comment</i> shapes the code you get back.
+</div>
+
+<h2>Checklist: where each requirement is answered</h2>
+<table class="checklist">
+  <tr><th></th><th>Requirement</th><th>Where</th></tr>
+  <tr><td>✓</td><td>A small utility generated from a vague comment</td><td>§1</td></tr>
+  <tr><td>✓</td><td>The same utility from a precise comment, plus what changed</td><td>§2, §3</td></tr>
+  <tr><td>✓</td><td>A multi-file refactor done with AI</td><td>§4</td></tr>
+  <tr><td>✓</td><td>Full diff reviewed line by line <i>before</i> running tests</td><td>§5</td></tr>
+  <tr><td>✓</td><td>Delivered as a PR / shareable diff</td><td>Branch <code>week3-refactor</code>, §4 diff</td></tr>
+  <tr><td>✓</td><td>Tests pass, and the tests are shown to catch real bugs</td><td>§6</td></tr>
+</table>
+
+<h2>1. Round 1: a vague comment, <code>settings_load(path)</code></h2>
+<p>The target is a stub in <code>python/src/common/config.py</code>. The only guidance is the comment that was already in the file.</p>
+<div class="lbl"><span class="tag t-in">PROMPT</span></div>
+<pre class="prompt"># Round 1: vague prompt
+
+Tool: Claude Code (VS Code extension, chat panel). This is not inline ghost-text completion. No AI inline-completion extension was installed, so the code was generated in the chat panel and pasted in.
+
+Prompt: the stub as it stood in `python/src/common/config.py`, with no other instructions:
+
+```python
+def settings_load(path: str) -&gt; Settings:
+    # Parse the config
+    ...
+```</pre>
+<div class="lbl"><span class="tag t-out">AI OUTPUT</span></div>
+<pre class="out"># Round 1 output: generated from the comment "# Parse the config" alone.
+import json
+
+
+def settings_load(path: str) -&gt; Settings:
+    # Parse the config
+    with open(path) as f:
+        data = json.load(f)
+    return Settings(**data)</pre>
+<p>It runs, but it only handles valid input. Everything the comment didn't say, the AI had to guess:</p>
+<table>
+  <tr><th>Gap</th><th>Consequence</th></tr>
+  <tr><td>File format guessed as JSON</td><td>Nothing in the comment said JSON. YAML or TOML would have been an equally fair guess.</td></tr>
+  <tr><td><code>supported_currencies</code> stays a <code>list</code></td><td>A mutable list ends up inside a <code>frozen=True</code> dataclass that is meant to be immutable.</td></tr>
+  <tr><td>No type casting</td><td><code>"cache_ttl_s": "60"</code> stays a string, and the error shows up later, somewhere else.</td></tr>
+  <tr><td>Typo'd key such as <code>cache_ttl</code></td><td>An unclear <code>TypeError</code> about an unexpected keyword argument, which reads like a code bug rather than bad config.</td></tr>
+  <tr><td>Missing required key</td><td>A <code>TypeError</code>, not the <code>KeyError</code> contract that <code>settings_from_env</code> already uses.</td></tr>
+  <tr><td>No encoding given</td><td>Uses the platform default, which on Windows is not UTF-8.</td></tr>
+</table>
+
+<h2>2. Round 2: a precise comment</h2>
+<p>I replaced the comment with a docstring that sets out the exact rules: format, required keys, defaults, type conversions and error types.</p>
+<div class="lbl"><span class="tag t-in">PROMPT</span></div>
+<pre class="prompt"># Round 2: precise prompt
+
+Tool: Claude Code (VS Code extension, chat panel).
+
+Prompt: the stub's comment was replaced with this docstring, and the AI was asked to implement it:
+
+```python
+def settings_load(path: str) -&gt; Settings:
+    """Load Settings from a JSON file at `path`.
+
+    - The file must hold one JSON object; anything else -&gt; ValueError.
+    - database_url and gateway_url are required: missing -&gt; KeyError
+      (same contract as settings_from_env).
+    - Optional keys fall back to the Settings dataclass defaults.
+    - gateway_timeout_s is cast to float, cache_ttl_s to int.
+    - supported_currencies (a JSON list) becomes a tuple of str.
+    - Unknown keys -&gt; ValueError naming them (catches typos).
+    - Missing file -&gt; FileNotFoundError (let open() raise it).
+    """
+```</pre>
+<div class="lbl"><span class="tag t-out">AI OUTPUT (kept, now in config.py)</span></div>
+<pre class="out"># Round 2 output: generated from the precise docstring (now live in python/src/common/config.py).
+import json
+from dataclasses import fields
+
+
+_SETTINGS_KEYS = frozenset(f.name for f in fields(Settings))
+_REQUIRED_KEYS = ("database_url", "gateway_url")
+
+
+def settings_load(path: str) -&gt; Settings:
+    """Load Settings from a JSON file at `path`.
+
+    - The file must hold one JSON object; anything else -&gt; ValueError.
+    - database_url and gateway_url are required: missing -&gt; KeyError
+      (same contract as settings_from_env).
+    - Optional keys fall back to the Settings dataclass defaults.
+    - gateway_timeout_s is cast to float, cache_ttl_s to int.
+    - supported_currencies (a JSON list) becomes a tuple of str.
+    - Unknown keys -&gt; ValueError naming them (catches typos).
+    - Missing file -&gt; FileNotFoundError (let open() raise it).
+    """
+    with open(path, encoding="utf-8") as f:
+        try:
+            data = json.load(f)
+        except json.JSONDecodeError as e:
+            raise ValueError(f"{path}: invalid JSON: {e}") from e
+
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: expected a JSON object, got {type(data).__name__}")
+
+    unknown = sorted(set(data) - _SETTINGS_KEYS)
+    if unknown:
+        raise ValueError(f"{path}: unknown settings keys: {', '.join(unknown)}")
+
+    for key in _REQUIRED_KEYS:
+        if key not in data:
+            raise KeyError(key)
+
+    kwargs = dict(data)
+    if "gateway_timeout_s" in kwargs:
+        kwargs["gateway_timeout_s"] = float(kwargs["gateway_timeout_s"])
+    if "cache_ttl_s" in kwargs:
+        kwargs["cache_ttl_s"] = int(kwargs["cache_ttl_s"])
+    if "supported_currencies" in kwargs:
+        kwargs["supported_currencies"] = tuple(str(c) for c in kwargs["supported_currencies"])
+    return Settings(**kwargs)</pre>
+
+<h2>3. What changed between the two comments, and why it worked</h2>
+<ul>
+  <li><b>The comment turned guesses into requirements.</b> "Parse the config" left the AI to choose the format, the error types and the edge cases. The docstring settles each of these, and each line of it became a branch in the code.</li>
+  <li><b>It reused an existing rule.</b> Writing "same contract as <code>settings_from_env</code>" made the new function raise <code>KeyError</code> the same way the existing function does, instead of inventing its own error behaviour.</li>
+  <li><b>Every rule can be tested.</b> Each bullet in the docstring maps to a test in <code>tests/test_config.py</code> (8 tests). The vague version had nothing specific to test against.</li>
+</ul>
+
+<h2>4. Multi-file refactor: one shared <code>money_round</code> helper</h2>
+<p>The expression <code>x.quantize(_CENTS, rounding=ROUND_HALF_UP)</code> appeared six times across <code>orders/pricing.py</code> and
+<code>payments/gateway.py</code>, and each file defined its own <code>_CENTS</code>. I asked the AI to replace them with a single helper in <code>common/money.py</code>.</p>
+<div class="lbl"><span class="tag t-in">PROMPT</span></div>
+<pre class="prompt">**Intent:** Refactor our FastAPI "Colony Orders" service. The expression `x.quantize(_CENTS, rounding=ROUND_HALF_UP)` (round money to the minor unit, half-up) is repeated six times across two packages, and each file defines its own `_CENTS`. I want one shared helper so the rounding rule lives in exactly one place.
+
+**Scope:** three files plus one new test file.
+- NEW `python/src/common/money.py`: a function `money_round(amount: Decimal) -&gt; Decimal` that returns `Decimal(amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)`.
+- `python/src/orders/pricing.py` and `python/src/payments/gateway.py`: replace every `.quantize(_CENTS, rounding=ROUND_HALF_UP)` call with `money_round(...)`, then delete `_CENTS` and any import that becomes unused.
+- NEW `python/tests/test_money.py`: tests for `money_round`.
+
+**Constraints:**
+- Pure refactor. Every function must return exactly the same values as before, and no signatures change.
+- `src/common/` is for things more than one package needs, and nothing domain-specific. Import it relatively: `from ..common.money import money_round`.
+- Money is `Decimal`, never `float` (ADR 0001). Don't add a `float()` anywhere.
+- Style: type hints and a one-line docstring on public functions. Imports grouped as standard library, third party, local, separated by blank lines. Line length 100.
+- Tests: pytest functions, no classes, one behaviour per test, names that read as sentences (e.g. `test_money_round_rounds_half_up`). Assert on `Decimal`, not `str`.
+- Do not touch any other file. Do not fix or "improve" anything else you notice. List it under "Noticed, not changed" instead.
+
+**Example:** `money_round(Decimal("3.335"))` gives `Decimal("3.34")`, and `money_round(Decimal("2.5"))` gives `Decimal("2.50")`.
+
+**Definition of done:** a single unified diff (`git diff` format) covering all four files, followed by a short list of every call site you changed (file and function), and anything noticed but not changed.
+
+[... current pricing.py and gateway.py pasted here ...]</pre>
+<div class="lbl"><span class="tag t-out">DIFF AS APPLIED</span></div>
+<pre class="out">diff --git a/python/src/common/money.py b/python/src/common/money.py
+new file mode 100644
+index 0000000..3a92ee5
+--- /dev/null
++++ b/python/src/common/money.py
+@@ -0,0 +1,10 @@
++"""Money helpers shared across packages."""
++
++from decimal import ROUND_HALF_UP, Decimal
++
++_CENTS = Decimal("0.01")
++
++
++def money_round(amount: Decimal) -&gt; Decimal:
++    """Round an amount half-up to the minor unit (two decimal places)."""
++    return Decimal(amount).quantize(_CENTS, rounding=ROUND_HALF_UP)
+diff --git a/python/src/orders/pricing.py b/python/src/orders/pricing.py
+index 6674ff6..fd4684a 100644
+--- a/python/src/orders/pricing.py
++++ b/python/src/orders/pricing.py
+@@ -9,13 +9,12 @@ The tiers are inclusive of both bounds as written in the pricing sheet:
+     200 +      20%
+ """
+ 
+-from decimal import ROUND_HALF_UP, Decimal
++from decimal import Decimal
+ 
++from ..common.money import money_round
+ from ..errors import ValidationError
+ from ..protocols import OrderValidator
+ 
+-_CENTS = Decimal("0.01")
+-
+ TIERS = (
+     (1, 9, Decimal("0.00")),
+     (10, 49, Decimal("0.05")),
+@@ -42,7 +41,7 @@ def line_total(unit_price: Decimal, quantity: int) -&gt; Decimal:
+     gross = Decimal(unit_price) * quantity
+     discount = tier_discount_for(quantity)
+     net = gross * (Decimal("1") - discount)
+-    return net.quantize(_CENTS, rounding=ROUND_HALF_UP)
++    return money_round(net)
+ 
+ 
+ def order_total(lines: list[dict]) -&gt; Decimal:
+@@ -50,7 +49,7 @@ def order_total(lines: list[dict]) -&gt; Decimal:
+     total = Decimal("0")
+     for line in lines:
+         total += line_total(Decimal(str(line["unit_price"])), int(line["quantity"]))
+-    return total.quantize(_CENTS, rounding=ROUND_HALF_UP)
++    return money_round(total)
+ 
+ 
+ def order_price_check(payload: dict, validator: OrderValidator) -&gt; Decimal:
+diff --git a/python/src/payments/gateway.py b/python/src/payments/gateway.py
+index d29a649..a8efe92 100644
+--- a/python/src/payments/gateway.py
++++ b/python/src/payments/gateway.py
+@@ -3,12 +3,11 @@
+ This is the live client. Anything in payments_legacy/ is not.
+ """
+ 
+-from decimal import ROUND_HALF_UP, Decimal
++from decimal import Decimal
+ 
++from ..common.money import money_round
+ from ..errors import UpstreamError, ValidationError
+ 
+-_CENTS = Decimal("0.01")
+-
+ SUPPORTED_CURRENCIES = ("GBP", "EUR", "USD", "SEK")
+ 
+ # Fee schedule agreed with the processor in 2024: percentage plus a fixed part.
+@@ -27,13 +26,13 @@ def gateway_fee(amount: Decimal, currency: str) -&gt; Decimal:
+     if currency not in SUPPORTED_CURRENCIES:
+         raise ValidationError("unsupported currency", context={"currency": currency})
+     fee = Decimal(amount) * FEE_RATE + FEE_FIXED[currency]
+-    return fee.quantize(_CENTS, rounding=ROUND_HALF_UP)
++    return money_round(fee)
+ 
+ 
+ def gateway_net(amount: Decimal, currency: str) -&gt; Decimal:
+     """What lands in our account after the processor takes its cut."""
+     net = Decimal(amount) - gateway_fee(amount, currency)
+-    return net.quantize(_CENTS, rounding=ROUND_HALF_UP)
++    return money_round(net)
+ 
+ 
+ def gateway_charge(customer_id: str, amount: Decimal, currency: str) -&gt; dict:
+@@ -43,7 +42,7 @@ def gateway_charge(customer_id: str, amount: Decimal, currency: str) -&gt; dict:
+     fee = gateway_fee(amount, currency)
+     return {
+         "customer_id": customer_id,
+-        "amount": str(Decimal(amount).quantize(_CENTS, rounding=ROUND_HALF_UP)),
++        "amount": str(money_round(amount)),
+         "currency": currency.upper(),
+         "fee": str(fee),
+         "net": str(gateway_net(amount, currency)),
+@@ -57,7 +56,7 @@ def gateway_refund(charge_id: str, amount: Decimal, currency: str) -&gt; dict:
+         raise UpstreamError("refund needs a charge id")
+     return {
+         "charge_id": charge_id,
+-        "amount": str(Decimal(amount).quantize(_CENTS, rounding=ROUND_HALF_UP)),
++        "amount": str(money_round(amount)),
+         "currency": currency.upper(),
+         "fee_returned": "0.00",
+         "status": "refunded",
+diff --git a/python/tests/test_money.py b/python/tests/test_money.py
+new file mode 100644
+index 0000000..c48e5af
+--- /dev/null
++++ b/python/tests/test_money.py
+@@ -0,0 +1,29 @@
++from decimal import Decimal
++
++from src.common.money import money_round
++
++
++def test_money_round_rounds_half_up():
++    assert money_round(Decimal("3.335")) == Decimal("3.34")
++
++
++def test_money_round_rounds_down_below_half():
++    assert money_round(Decimal("3.334")) == Decimal("3.33")
++
++
++def test_money_round_rounds_negative_half_away_from_zero():
++    assert money_round(Decimal("-3.335")) == Decimal("-3.34")
++
++
++def test_money_round_pads_to_two_decimal_places():
++    result = money_round(Decimal("2.5"))
++    assert result == Decimal("2.50")
++    assert result.as_tuple().exponent == -2
++
++
++def test_money_round_leaves_exact_cents_unchanged():
++    assert money_round(Decimal("3.33")) == Decimal("3.33")
++
++
++def test_money_round_returns_zero_as_two_places():
++    assert money_round(Decimal("0")) == Decimal("0.00")</pre>
+
+<h2>5. Line-by-line review of the diff, done before running any tests</h2>
+<pre class="prompt"># Line-by-line review of the AI refactor diff (done BEFORE running any tests)
+
+Source: `outputs/refactor-ai-output.md`. It was applied as-is with `git apply --recount`, and the applied version is saved in `refactor-ai-diff-as-applied.diff`.
+
+## python/src/common/money.py (new): ACCEPTED
+
+| Line | Verdict | Reason |
+|---|---|---|
+| 1 docstring | accept | Module purpose stated. `common/` is for code that more than one package needs; orders and payments both use this. |
+| 3 `from decimal import ROUND_HALF_UP, Decimal` | accept | Standard library only. |
+| 5 `_CENTS = Decimal("0.01")` | accept | Built from a string, not a float (ADR 0001). Private name. |
+| 8–10 `money_round` | accept | `Decimal(amount).quantize(_CENTS, rounding=ROUND_HALF_UP)` is the same expression as the six old call sites, so behaviour is unchanged. It has a type hint and a one-line docstring. |
+
+## python/src/orders/pricing.py: ACCEPTED
+
+| Hunk | Verdict | Reason |
+|---|---|---|
+| Imports: `ROUND_HALF_UP` dropped; `from ..common.money import money_round` added | accept | `ROUND_HALF_UP` has no other use in the file (checked with grep). The local imports stay alphabetical: common, errors, protocols. |
+| `_CENTS` removed | accept | Nothing else in the file uses it. |
+| `line_total`: `net.quantize(...)` becomes `money_round(net)` | accept | `net` is already a `Decimal`, so `Decimal(net)` inside the helper changes nothing. |
+| `order_total`: `total.quantize(...)` becomes `money_round(total)` | accept | Same reasoning as `line_total`. |
+
+## python/src/payments/gateway.py: ACCEPTED
+
+| Hunk | Verdict | Reason |
+|---|---|---|
+| Imports and `_CENTS` removal | accept | Same check as `pricing.py`. `Decimal` is still used, for `FEE_RATE` and `FEE_FIXED`. |
+| `gateway_fee` and `gateway_net` | accept | Direct one-for-one swap. |
+| `gateway_charge` / `gateway_refund`: `str(Decimal(amount).quantize(...))` becomes `str(money_round(amount))` | accept | The helper does `Decimal(amount)` itself, so the result and its `str()` form are identical. |
+| The fee is computed twice in `gateway_charge` | not changed | The AI noticed this and correctly left it alone. It's out of scope for a pure refactor. |
+
+## python/tests/test_money.py (new): ACCEPTED WITH CHANGES
+
+| Test | Verdict | Reason |
+|---|---|---|
+| `test_money_round_rounds_half_up` (3.335 → 3.34) | accept | It is the core rule. |
+| `test_money_round_rounds_down_below_half` | accept | |
+| `test_money_round_rounds_negative_half_away_from_zero` | accept | `ROUND_HALF_UP` rounds ties away from zero, so -3.335 → -3.34 is right. |
+| `test_money_round_pads_to_two_decimal_places` | **changed by hand** | Its first assert, `result == Decimal("2.50")`, proves nothing, because `Decimal("2.5") == Decimal("2.50")` is already `True` (checked). Only the exponent assert actually tests padding. I kept that single assert, which also keeps one behaviour per test. |
+| `test_money_round_leaves_exact_cents_unchanged` | accept | |
+| `test_money_round_returns_zero_as_two_places` | **rejected (deleted)** | `Decimal("0") == Decimal("0.00")` is `True` even if `money_round` does nothing, so the test can never fail. Padding is already covered by the test above. |
+
+## Checked and deliberately NOT changed
+
+- **`payments_legacy/gateway.py`** has its own `_CENTS`, but it rounds with **`ROUND_DOWN`**. A blind "replace every quantize" would have silently changed legacy fee maths. The prompt's scope (two files) kept the AI away from it, and it stays untouched. The module is also marked "Do not import".
+- **The JS port** is out of scope for this refactor. I chose a Python-only refactor.
+- **AI assumption about `src/common/__init__.py`:** the file doesn't exist, but `src/common/` is already imported as a namespace package (`from ..common import db` in `orders/service.py`). No file is needed.
+- **AI assumption about the test import `from src...`:** it matches the existing tests (e.g. `tests/test_pricing.py`).
+
+---
+
+## Added AFTER the first test run: the mutation check found a gap
+
+- **What I ran:** the full suite with `money_round` temporarily switched to `ROUND_HALF_EVEN` (banker's rounding). Only an unrelated payments test failed (`test_charge_reports_the_net`). **None of the new `money_round` tests failed.**
+- **Why:** `3.335` rounds to `3.34` under both half-up and half-even, because 4 is even. The "rounds half up" test used the example from **my own prompt**, so it couldn't tell the two rules apart.
+- **Manual change:** I added `test_money_round_does_not_use_bankers_rounding`, which expects `2.345` to give `2.35` (half-even would give `2.34`). I re-ran the mutation and this test now fails as it should (`mutation-check.txt`). With the real code back in place, the suite is **50 passed**.</pre>
+<div class="box">
+  <b>Summary of the review:</b> I accepted all three code files. I changed one test by hand because its assert could never fail. I deleted one test that proved nothing.
+  I deliberately left <code>payments_legacy</code> alone because it rounds <b>down</b>: a blind find-and-replace would have quietly changed its fee maths.
+</div>
+
+<h2>6. Tests, and checking that the tests can fail</h2>
+<p>A passing suite only means something if the tests can catch a broken implementation. To check that, I broke each new piece of code on purpose and confirmed a test failed.</p>
+<div class="lbl">Mutation check 1: <code>money_round</code> switched to banker's rounding</div>
+<pre>MUTATION CHECK: money_round temporarily switched to ROUND_HALF_EVEN (banker's rounding)
+FAILED tests/test_payments.py::test_charge_reports_the_net - AssertionError: ...
+1 failed, 48 passed in 2.12s
+
+RE-RUN after adding test_money_round_does_not_use_bankers_rounding (same ROUND_HALF_EVEN mutation)
+FAILED tests/test_money.py::test_money_round_does_not_use_bankers_rounding - ...
+FAILED tests/test_payments.py::test_charge_reports_the_net - AssertionError: ...
+2 failed, 48 passed in 2.51s</pre>
+<p>The first run showed a real gap: the "rounds half up" test used 3.335, the example from my own prompt, which rounds the same way under both rules. I added a test that uses 2.345, and it now fails as it should.</p>
+<div class="lbl">Mutation check 2: unknown-key check in <code>settings_load</code> disabled</div>
+<pre>               ^^^^^^^^^^^^^^^^^^
+E       TypeError: Settings.__init__() got an unexpected keyword argument 'cache_ttl'. Did you mean 'cache_ttl_s'?
+
+src\common\config.py:75: TypeError
+=========================== short test summary info ===========================
+FAILED tests/test_config.py::test_unknown_key_rejected - TypeError: Settings....</pre>
+<div class="lbl">Final full suite</div>
+<pre>tests\test_orders.py .........                                           [ 39%]
+tests\test_payments.py ............                                      [ 60%]
+tests\test_pricing.py .............                                      [ 82%]
+tests\test_users.py ..........                                           [100%]
+
+============================= 58 passed in 6.11s ==============================</pre>
+
+<h2>7. Summary</h2>
+<ul>
+  <li><b>A vague comment gets you the happy path.</b> A precise comment gets code you can test, because the AI no longer has to guess.</li>
+  <li><b>AI refactors still need a full review.</b> Even a refactor with nothing wrong in its code shipped one test that could never fail and one that proved nothing. Only reading every line caught them.</li>
+  <li><b>Examples in a prompt get copied into tests.</b> The AI reused my 3.335 example, which couldn't tell half-up from banker's rounding. Only the mutation check exposed that.</li>
+  <li><b>Scope protects code you didn't name.</b> Limiting the prompt to two files kept the AI away from <code>payments_legacy</code>, which rounds differently on purpose.</li>
+</ul>
+
+</body>
+</html>

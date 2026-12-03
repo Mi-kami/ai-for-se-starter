@@ -1,1 +1,16 @@
-..........................................................               [100%]
+============================= test session starts =============================
+platform win32 -- Python 3.14.3, pytest-9.0.3, pluggy-1.6.0
+rootdir: C:\Users\USER\Documents\ai-for-se-starter\python
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.14.1
+collected 58 items
+
+tests\test_config.py ........                                            [ 13%]
+tests\test_money.py ......                                               [ 24%]
+tests\test_orders.py .........                                           [ 39%]
+tests\test_payments.py ............                                      [ 60%]
+tests\test_pricing.py .............                                      [ 82%]
+tests\test_users.py ..........                                           [100%]
+
+============================= 58 passed in 6.11s ==============================

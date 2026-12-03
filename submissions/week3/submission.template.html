@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Week 3 In-Editor AI Assistance</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --ink:#1b1f24; --muted:#57606a; --line:#d0d7de; --accent:#0f7b4f; --soft:#f3f6f4; --warn:#9a3412; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.5 "Segoe UI", Arial, sans-serif; color: var(--ink); background:#fff; margin:0; }
+  h1 { font-size: 20pt; margin: 0 0 2mm; }
+  h2 { font-size: 13.5pt; margin: 7mm 0 2.5mm; padding-bottom: 1.5mm; border-bottom: 2px solid var(--accent); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 2.5mm; padding-left: 5mm; }
+  li { margin-bottom: 1mm; }
+  code { font: 9pt Consolas, "Courier New", monospace; background: #eef1f4; padding: 0 1mm; border-radius: 2px; }
+  pre { font: 8pt/1.35 Consolas, "Courier New", monospace; background: #0d1117; color: #e6edf3; padding: 3mm 4mm;
+        border-radius: 4px; white-space: pre-wrap; word-break: break-word; margin: 0 0 3mm; }
+  pre.prompt { background: #f6f8fa; color: #1b1f24; border: 1px solid var(--line); border-left: 3px solid #2563eb; }
+  pre.out { border-left: 3px solid #7c3aed; }
+  pre .ok { color: #3fb950; } pre .bad { color: #ff7b72; } pre .dim { color: #8b949e; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 3mm; font-size: 9.3pt; }
+  tr { break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 1.6mm 2.2mm; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  .meta { color: var(--muted); font-size: 9.5pt; margin-bottom: 4mm; }
+  .meta a { color: var(--accent); }
+  .box { background: var(--soft); border-left: 3px solid var(--accent); padding: 2.5mm 3.5mm; margin: 0 0 3mm; break-inside: avoid; }
+  .box.warn { border-left-color: var(--warn); background: #fff7ed; }
+  .tag { display:inline-block; font-weight:700; font-size:8pt; padding:.3mm 1.8mm; border-radius:10px; color:#fff; }
+  .t-in { background:#2563eb; } .t-out { background:#7c3aed; }
+  .v-ok { color:#0f7b4f; font-weight:700; } .v-bad { color:#b91c1c; font-weight:700; } .v-part { color:#b45309; font-weight:700; }
+  .checklist td:first-child { width: 8mm; text-align:center; font-weight:700; color: var(--accent); }
+  .lbl { font-size: 8.5pt; color: var(--muted); margin: 2mm 0 1mm; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
+</style>
+</head>
+<body>
+
+<h1>Week 3: In-Editor AI Assistance</h1>
+<div class="meta">
+  AI in Software Engineering · AI Colony Academy<br>
+  Repo: <a href="https://github.com/Mi-kami/ai-for-se-starter">github.com/Mi-kami/ai-for-se-starter</a> (Colony Orders) ·
+  Branch / PR: <a href="https://github.com/Mi-kami/ai-for-se-starter/compare/main...week3-refactor">week3-refactor → main</a> ·
+  All prompts, raw outputs and evidence are in
+  <a href="https://github.com/Mi-kami/ai-for-se-starter/tree/week3-refactor/submissions/week3">submissions/week3/</a>
+</div>
+
+<div class="box warn">
+  <b>Tooling note: no inline ghost text.</b> The AI assistant I used is <b>Claude Code</b>, running as a VS Code extension. It works through a chat
+  and agent panel inside the editor. It does <b>not</b> show the grey inline completions that Copilot does, and I had no inline-completion extension installed.
+  So the "comment, then suggestion" loop below happened in the editor's chat panel: the AI got the in-file comment or docstring as its prompt,
+  and its code was applied to the file and reviewed there. The comparison still measures what the exercise asks for: how much the
+  <i>wording of the in-editor comment</i> shapes the code you get back.
+</div>
+
+<h2>Checklist: where each requirement is answered</h2>
+<table class="checklist">
+  <tr><th></th><th>Requirement</th><th>Where</th></tr>
+  <tr><td>✓</td><td>A small utility generated from a vague comment</td><td>§1</td></tr>
+  <tr><td>✓</td><td>The same utility from a precise comment, plus what changed</td><td>§2, §3</td></tr>
+  <tr><td>✓</td><td>A multi-file refactor done with AI</td><td>§4</td></tr>
+  <tr><td>✓</td><td>Full diff reviewed line by line <i>before</i> running tests</td><td>§5</td></tr>
+  <tr><td>✓</td><td>Delivered as a PR / shareable diff</td><td>Branch <code>week3-refactor</code>, §4 diff</td></tr>
+  <tr><td>✓</td><td>Tests pass, and the tests are shown to catch real bugs</td><td>§6</td></tr>
+</table>
+
+<h2>1. Round 1: a vague comment, <code>settings_load(path)</code></h2>
+<p>The target is a stub in <code>python/src/common/config.py</code>. The only guidance is the comment that was already in the file.</p>
+<div class="lbl"><span class="tag t-in">PROMPT</span></div>
+<pre class="prompt"><!--INC:prompts/round1-vague.md--></pre>
+<div class="lbl"><span class="tag t-out">AI OUTPUT</span></div>
+<pre class="out"><!--INC:outputs/round1-vague.py--></pre>
+<p>It runs, but it only handles valid input. Everything the comment didn't say, the AI had to guess:</p>
+<table>
+  <tr><th>Gap</th><th>Consequence</th></tr>
+  <tr><td>File format guessed as JSON</td><td>Nothing in the comment said JSON. YAML or TOML would have been an equally fair guess.</td></tr>
+  <tr><td><code>supported_currencies</code> stays a <code>list</code></td><td>A mutable list ends up inside a <code>frozen=True</code> dataclass that is meant to be immutable.</td></tr>
+  <tr><td>No type casting</td><td><code>"cache_ttl_s": "60"</code> stays a string, and the error shows up later, somewhere else.</td></tr>
+  <tr><td>Typo'd key such as <code>cache_ttl</code></td><td>An unclear <code>TypeError</code> about an unexpected keyword argument, which reads like a code bug rather than bad config.</td></tr>
+  <tr><td>Missing required key</td><td>A <code>TypeError</code>, not the <code>KeyError</code> contract that <code>settings_from_env</code> already uses.</td></tr>
+  <tr><td>No encoding given</td><td>Uses the platform default, which on Windows is not UTF-8.</td></tr>
+</table>
+
+<h2>2. Round 2: a precise comment</h2>
+<p>I replaced the comment with a docstring that sets out the exact rules: format, required keys, defaults, type conversions and error types.</p>
+<div class="lbl"><span class="tag t-in">PROMPT</span></div>
+<pre class="prompt"><!--INC:prompts/round2-precise.md--></pre>
+<div class="lbl"><span class="tag t-out">AI OUTPUT (kept, now in config.py)</span></div>
+<pre class="out"><!--INC:outputs/round2-precise.py--></pre>
+
+<h2>3. What changed between the two comments, and why it worked</h2>
+<ul>
+  <li><b>The comment turned guesses into requirements.</b> "Parse the config" left the AI to choose the format, the error types and the edge cases. The docstring settles each of these, and each line of it became a branch in the code.</li>
+  <li><b>It reused an existing rule.</b> Writing "same contract as <code>settings_from_env</code>" made the new function raise <code>KeyError</code> the same way the existing function does, instead of inventing its own error behaviour.</li>
+  <li><b>Every rule can be tested.</b> Each bullet in the docstring maps to a test in <code>tests/test_config.py</code> (8 tests). The vague version had nothing specific to test against.</li>
+</ul>
+
+<h2>4. Multi-file refactor: one shared <code>money_round</code> helper</h2>
+<p>The expression <code>x.quantize(_CENTS, rounding=ROUND_HALF_UP)</code> appeared six times across <code>orders/pricing.py</code> and
+<code>payments/gateway.py</code>, and each file defined its own <code>_CENTS</code>. I asked the AI to replace them with a single helper in <code>common/money.py</code>.</p>
+<div class="lbl"><span class="tag t-in">PROMPT</span></div>
+<pre class="prompt"><!--INC-HEAD:prompts/refactor-prompt.md--></pre>
+<div class="lbl"><span class="tag t-out">DIFF AS APPLIED</span></div>
+<pre class="out"><!--INC:evidence/refactor-ai-diff-as-applied.diff--></pre>
+
+<h2>5. Line-by-line review of the diff, done before running any tests</h2>
+<pre class="prompt"><!--INC:evidence/refactor-review-before-tests.md--></pre>
+<div class="box">
+  <b>Summary of the review:</b> I accepted all three code files. I changed one test by hand because its assert could never fail. I deleted one test that proved nothing.
+  I deliberately left <code>payments_legacy</code> alone because it rounds <b>down</b>: a blind find-and-replace would have quietly changed its fee maths.
+</div>
+
+<h2>6. Tests, and checking that the tests can fail</h2>
+<p>A passing suite only means something if the tests can catch a broken implementation. To check that, I broke each new piece of code on purpose and confirmed a test failed.</p>
+<div class="lbl">Mutation check 1: <code>money_round</code> switched to banker's rounding</div>
+<pre><!--INC:evidence/mutation-check.txt--></pre>
+<p>The first run showed a real gap: the "rounds half up" test used 3.335, the example from my own prompt, which rounds the same way under both rules. I added a test that uses 2.345, and it now fails as it should.</p>
+<div class="lbl">Mutation check 2: unknown-key check in <code>settings_load</code> disabled</div>
+<pre><!--INC-TAIL:evidence/config-mutation-check.txt--></pre>
+<div class="lbl">Final full suite</div>
+<pre><!--INC-TAIL:evidence/pytest-after-settings-load.txt--></pre>
+
+<h2>7. Summary</h2>
+<ul>
+  <li><b>A vague comment gets you the happy path.</b> A precise comment gets code you can test, because the AI no longer has to guess.</li>
+  <li><b>AI refactors still need a full review.</b> Even a refactor with nothing wrong in its code shipped one test that could never fail and one that proved nothing. Only reading every line caught them.</li>
+  <li><b>Examples in a prompt get copied into tests.</b> The AI reused my 3.335 example, which couldn't tell half-up from banker's rounding. Only the mutation check exposed that.</li>
+  <li><b>Scope protects code you didn't name.</b> Limiting the prompt to two files kept the AI away from <code>payments_legacy</code>, which rounds differently on purpose.</li>
+</ul>
+
+</body>
+</html>
