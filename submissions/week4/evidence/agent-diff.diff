@@ -1,0 +1,52 @@
+diff --git a/python/src/payments/gateway.py b/python/src/payments/gateway.py
+index a8efe92..61fa72b 100644
+--- a/python/src/payments/gateway.py
++++ b/python/src/payments/gateway.py
+@@ -54,6 +54,10 @@ def gateway_refund(charge_id: str, amount: Decimal, currency: str) -> dict:
+     """Refund part or all of a charge. Fees are not returned to us."""
+     if not charge_id:
+         raise UpstreamError("refund needs a charge id")
++    if Decimal(amount) <= 0:
++        raise ValidationError("refund amount must be positive", context={"amount": str(amount)})
++    if currency.upper() not in SUPPORTED_CURRENCIES:
++        raise ValidationError("unsupported currency", context={"currency": currency.upper()})
+     return {
+         "charge_id": charge_id,
+         "amount": str(money_round(amount)),
+diff --git a/python/tests/test_payments.py b/python/tests/test_payments.py
+index 468daef..2f75dc8 100644
+--- a/python/tests/test_payments.py
++++ b/python/tests/test_payments.py
+@@ -53,6 +53,32 @@ def test_refund_needs_a_charge_id():
+         gateway_refund("", Decimal("10.00"), "GBP")
+ 
+ 
++def test_refund_rejects_a_zero_amount():
++    with pytest.raises(ValidationError):
++        gateway_refund("ch_1", Decimal("0"), "GBP")
++
++
++def test_refund_rejects_a_negative_amount():
++    with pytest.raises(ValidationError):
++        gateway_refund("ch_1", Decimal("-5.00"), "GBP")
++
++
++def test_refund_rejects_an_unsupported_currency():
++    with pytest.raises(ValidationError):
++        gateway_refund("ch_1", Decimal("10.00"), "JPY")
++
++
++def test_refund_accepts_a_lower_case_currency_code():
++    refund = gateway_refund("ch_1", Decimal("10.00"), "gbp")
++    assert refund["currency"] == "GBP"
++    assert refund["status"] == "refunded"
++
++
++def test_refund_checks_the_charge_id_before_the_amount():
++    with pytest.raises(UpstreamError):
++        gateway_refund("", Decimal("-1"), "JPY")
++
++
+ def test_settlement_matches_when_the_net_agrees():
+     result = reconcile_settlement(
+         {"id": "s1", "currency": "GBP", "gross": "100.00", "net": "98.35"}

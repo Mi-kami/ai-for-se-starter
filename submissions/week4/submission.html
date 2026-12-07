@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Week 4 Agent Review</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --ink:#1b1f24; --muted:#57606a; --line:#d0d7de; --accent:#0f7b4f; --soft:#f3f6f4; --warn:#9a3412; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.5 "Segoe UI", Arial, sans-serif; color: var(--ink); background:#fff; margin:0; }
+  h1 { font-size: 20pt; margin: 0 0 2mm; }
+  h2 { font-size: 13.5pt; margin: 7mm 0 2.5mm; padding-bottom: 1.5mm; border-bottom: 2px solid var(--accent); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 2.5mm; padding-left: 5mm; }
+  li { margin-bottom: 1mm; }
+  code { font: 9pt Consolas, "Courier New", monospace; background: #eef1f4; padding: 0 1mm; border-radius: 2px; }
+  pre { font: 8pt/1.35 Consolas, "Courier New", monospace; background: #0d1117; color: #e6edf3; padding: 3mm 4mm;
+        border-radius: 4px; white-space: pre-wrap; word-break: break-word; margin: 0 0 3mm; }
+  pre.prompt { background: #f6f8fa; color: #1b1f24; border: 1px solid var(--line); border-left: 3px solid #2563eb; }
+  pre.out { border-left: 3px solid #7c3aed; }
+  pre .ok { color: #3fb950; } pre .bad { color: #ff7b72; } pre .dim { color: #8b949e; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 3mm; font-size: 9.3pt; }
+  tr { break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 1.6mm 2.2mm; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  .meta { color: var(--muted); font-size: 9.5pt; margin-bottom: 4mm; }
+  .meta a { color: var(--accent); }
+  .box { background: var(--soft); border-left: 3px solid var(--accent); padding: 2.5mm 3.5mm; margin: 0 0 3mm; break-inside: avoid; }
+  .box.warn { border-left-color: var(--warn); background: #fff7ed; }
+  .tag { display:inline-block; font-weight:700; font-size:8pt; padding:.3mm 1.8mm; border-radius:10px; color:#fff; }
+  .t-in { background:#2563eb; } .t-out { background:#7c3aed; }
+  .v-ok { color:#0f7b4f; font-weight:700; } .v-bad { color:#b91c1c; font-weight:700; } .v-part { color:#b45309; font-weight:700; }
+  .checklist td:first-child { width: 8mm; text-align:center; font-weight:700; color: var(--accent); }
+  .lbl { font-size: 8.5pt; color: var(--muted); margin: 2mm 0 1mm; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
+  figure { margin: 0 0 4mm; break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid var(--line); border-radius: 4px; display:block; }
+  figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 1.2mm; }
+</style>
+</head>
+<body>
+
+<h1>Week 4: Agent Review Memo</h1>
+<div class="meta">
+  AI in Software Engineering · AI Colony Academy<br>
+  Repo: <a href="https://github.com/Mi-kami/ai-for-se-starter">github.com/Mi-kami/ai-for-se-starter</a>, branch
+  <a href="https://github.com/Mi-kami/ai-for-se-starter/tree/week4-agent">week4-agent</a> (built on Week 3's week3-refactor).
+  Instruction, plan, agent output and evidence are in <code>submissions/week4/</code>.<br>
+  <b>Agent:</b> Claude Code (VS Code extension), Plan mode for planning, then "ask before edits" for execution. Model shown in the panel: Opus 5.5.
+</div>
+
+<h2>Checklist: where each requirement is answered</h2>
+<table class="checklist">
+  <tr><th>✓</th><th>Requirement</th><th>Where</th></tr>
+  <tr><td>✓</td><td>1. The original agent instruction (target files, constraints, tests to run, non-goals)</td><td>§2</td></tr>
+  <tr><td>✓</td><td>2. The agent's plan before execution</td><td>§3</td></tr>
+  <tr><td>✓</td><td>3. Scope review: approved files, rejected files, any revised instruction</td><td>§4</td></tr>
+  <tr><td>✓</td><td>4. The final diff and what the agent changed</td><td>§5</td></tr>
+  <tr><td>✓</td><td>5. Test results and independent verification</td><td>§6</td></tr>
+  <tr><td>✓</td><td>Where I intervened, or would have intervened (stretch: the point where I took over)</td><td>§7</td></tr>
+  <tr><td>✓</td><td>Whether I accepted, changed or rejected the result</td><td>§8</td></tr>
+  <tr><td>✓</td><td>6. Reflection: what agent mode saved and what review burden it created</td><td>§9</td></tr>
+  <tr><td>✓</td><td>Pass bar: well-scoped, a real verification step, nothing merged unread</td><td>§4, §6, §8</td></tr>
+</table>
+
+<h2>1. The task, and why it is bounded</h2>
+<p><code>gateway_refund</code> in <code>python/src/payments/gateway.py</code> checked only for an empty charge id. A refund of
+<code>Decimal("0")</code>, <code>Decimal("-5.00")</code> or currency <code>"JPY"</code> was acknowledged as <code>"status": "refunded"</code>. Meanwhile
+<code>gateway_charge</code> and <code>gateway_fee</code> already reject those inputs. I spotted this gap during Week 3's refactor review.</p>
+<p><b>Why it is bounded:</b></p>
+<ul>
+  <li>one function body;</li>
+  <li>one test file;</li>
+  <li>an exact spec of error types, messages and check order;</li>
+  <li>a 58-test suite to protect the rest of the behaviour.</li>
+</ul>
+<p>The JavaScript port is deliberately out of scope.</p>
+
+<h2>2. Original agent instruction</h2>
+<div class="lbl"><span class="tag t-in">INSTRUCTION</span> prompts/agent-instruction.md, pasted into the agent unchanged</div>
+<pre class="prompt">**Task:** add input validation to `gateway_refund` in the Python service, and add tests for it.
+
+**Why:** `gateway_charge` rejects a non-positive amount and `gateway_fee` rejects unsupported currencies, but `gateway_refund` accepts anything. A refund of `Decimal("0")`, `Decimal("-5.00")` or currency `"JPY"` is acknowledged as `"status": "refunded"`.
+
+**Target files (the ONLY files you may change):**
+1. `python/src/payments/gateway.py`: only the body of `gateway_refund`.
+2. `python/tests/test_payments.py`: add new test functions at the end of the refund tests.
+
+You may READ `python/src/errors.py`, `docs/conventions.md` and `docs/adr/0003-typed-exceptions.md` for context. You don't need to read anything else.
+
+**Expected behaviour, in this order inside `gateway_refund`:**
+1. Keep the existing check unchanged: an empty `charge_id` raises `UpstreamError("refund needs a charge id")`.
+2. `Decimal(amount) &lt;= 0` raises `ValidationError("refund amount must be positive", context={"amount": str(amount)})`.
+3. If `currency.upper()` is not in `SUPPORTED_CURRENCIES`, raise `ValidationError("unsupported currency", context={"currency": currency.upper()})`.
+4. Otherwise, return exactly the same dict as today.
+
+**Examples:**
+- `gateway_refund("ch_1", Decimal("10.00"), "gbp")` returns `"currency": "GBP"` and `"status": "refunded"` (unchanged behaviour).
+- `gateway_refund("ch_1", Decimal("0"), "GBP")` raises `ValidationError`.
+- `gateway_refund("ch_1", Decimal("10.00"), "JPY")` raises `ValidationError`.
+- `gateway_refund("", Decimal("-1"), "JPY")` raises `UpstreamError` (the charge id is checked first).
+
+**Constraints:**
+- Money stays `Decimal`. Never use `float`.
+- Don't change the function signature, the return value, or any other function. Don't add helpers or move code.
+- Raise the existing typed errors from `src/errors.py`. Don't add new exception classes.
+- Tests: pytest functions, no classes, one behaviour per test, sentence-style names (e.g. `test_refund_rejects_a_zero_amount`). Match the style of the existing tests in the file.
+
+**Tests to run** (from the `python/` folder; on Windows use `.venv\Scripts\python.exe`):
+1. `.venv\Scripts\python.exe -m pytest tests/test_payments.py -v`
+2. `.venv\Scripts\python.exe -m pytest` (the full suite must still pass)
+
+**Non-goals (do NOT do these):**
+- Don't touch the JavaScript port (`js/`), `payments_legacy/`, `reconcile.py`, routers, docs or any other file.
+- Don't "fix" other things you notice. List them at the end instead.
+- Don't commit, push or create branches.
+
+**Process:** first reply with a **plan only**, before editing anything. The plan should list:
+- every file you will read;
+- every file you will change;
+- each test you will add;
+- the commands you will run.
+
+Wait for my approval before making any change. When you're done, show the full diff and the test output.</pre>
+
+<h2>3. The agent's plan before execution</h2>
+<p>The agent ran in <b>Plan mode</b>, which lets it read files but not edit them. While planning it read <code>gateway.py</code>, <code>errors.py</code> and <code>test_payments.py</code>. The panel also shows that it <i>"Stayed in plan mode"</i>, and that when the first approval prompt closed it <i>"haven't changed any files"</i>. I confirmed with <code>git status</code> that no file had changed before I approved.</p>
+<div class="lbl"><span class="tag t-out">PLAN</span> outputs/agent-plan.md (text copied from the panel)</div>
+<pre class="out"># Plan: add input validation to `gateway_refund`
+
+## Context
+`gateway_refund` ([gateway.py:54](python/src/payments/gateway.py#L54)) checks only that `charge_id` is non-empty. A zero or negative amount, or an unsupported currency, is still answered with `"status": "refunded"`. `gateway_charge` and `gateway_fee` already reject these inputs with `ValidationError`, so the refund will use the same checks and messages.
+
+## Files I will read (already read for this plan)
+- `python/src/payments/gateway.py`
+- `python/src/errors.py`: `ValidationError` and `UpstreamError` already exist and both take `context=`.
+- `python/tests/test_payments.py`: style is plain functions, `pytest.raises`, and `Decimal` literals.
+- Before editing, I will also read `docs/conventions.md` and `docs/adr/0003-typed-exceptions.md`. If either conflicts with this plan, I'll stop and tell you.
+
+## Files I will change (no others)
+1. **`python/src/payments/gateway.py`**: only the body of `gateway_refund`. After the existing charge-id check, add:
+   ```python
+   if Decimal(amount) &lt;= 0:
+       raise ValidationError("refund amount must be positive", context={"amount": str(amount)})
+   if currency.upper() not in SUPPORTED_CURRENCIES:
+       raise ValidationError("unsupported currency", context={"currency": currency.upper()})
+   ```
+   The return dict, the function signature and the imports all stay the same, because `ValidationError` and `SUPPORTED_CURRENCIES` are already in scope.
+2. **`python/tests/test_payments.py`**: add these tests directly after `test_refund_needs_a_charge_id` (line ~53):
+   - `test_refund_rejects_a_zero_amount`: `Decimal("0")` raises `ValidationError`
+   - `test_refund_rejects_a_negative_amount`: `Decimal("-5.00")` raises `ValidationError`
+   - `test_refund_rejects_an_unsupported_currency`: `"JPY"` raises `ValidationError`
+   - `test_refund_accepts_a_lower_case_currency_code`: `"gbp"` gives `currency == "GBP"` and `status == "refunded"`
+   - `test_refund_checks_the_charge_id_before_the_amount`: `("", Decimal("-1"), "JPY")` raises `UpstreamError`, which proves the checks run in the right order
+
+## Commands (run from `python/`)
+1. `.venv\Scripts\python.exe -m pytest tests/test_payments.py -v`
+2. `.venv\Scripts\python.exe -m pytest` (the full suite, expected 63 passed: 58 + 5)
+3. `git diff -- src/payments/gateway.py tests/test_payments.py` to show you the full diff
+
+## Not doing
+No changes to `js/`, `payments_legacy/`, `reconcile.py`, routers or docs. No commit, push or branch. Anything else I notice goes in a list at the end.</pre>
+<figure><img src="screenshots/01-plan.png"><figcaption>01-plan.png: the plan in the Claude Code panel (Plan mode), listing the files read and the files it will change.</figcaption></figure>
+<figure><img src="screenshots/01b-plan.png"><figcaption>01b-plan.png: the rest of the plan: commands, non-goals, "Stayed in plan mode", and no files changed before approval.</figcaption></figure>
+
+<h2>4. Scope review (before approving any edit)</h2>
+<table>
+  <tr><th style="width:34%">Plan item</th><th style="width:15%">Decision</th><th>Why</th></tr>
+  <tr><td>Read <code>gateway.py</code>, <code>errors.py</code></td><td class="v-ok">Approved</td><td>Both were in the instruction.</td></tr>
+  <tr><td>Read <code>tests/test_payments.py</code></td><td class="v-ok">Approved</td><td>Not on my "may read" list, but it is a target file and has to be read to match the test style. Not scope creep.</td></tr>
+  <tr><td>Read <code>docs/conventions.md</code> and ADR 0003 before editing</td><td class="v-ok">Approved</td><td>Both were in the instruction. It also promised to stop if either conflicted with the plan.</td></tr>
+  <tr><td>Change only the body of <code>gateway_refund</code></td><td class="v-ok">Approved</td><td>The code in the plan matches the specified messages, context keys and check order exactly. No new imports.</td></tr>
+  <tr><td>Add 5 tests to <code>test_payments.py</code></td><td class="v-ok">Approved</td><td>They cover every example in the instruction, including "charge id is checked first". The names read as sentences.</td></tr>
+  <tr><td>Any other file</td><td>None proposed</td><td><code>js/</code>, <code>payments_legacy/</code>, <code>reconcile.py</code>, routers and docs are explicitly excluded.</td></tr>
+  <tr><td>Verification</td><td class="v-ok">Approved</td><td>It runs the targeted file, then the full suite, then shows the diff.</td></tr>
+  <tr><td>Claim: "expected 63 passed (58 + 5)"</td><td class="v-ok">Checked</td><td>I ran <code>pytest</code> on the branch before any change: <b>58 passed</b>.</td></tr>
+</table>
+<p><b>Rejected files:</b> none, because nothing outside the two target files was proposed. <b>Revised instruction:</b> not needed. The plan didn't widen scope or skip verification, so I approved it as written.</p>
+
+<h2>5. What the agent changed</h2>
+<p><code>git diff --stat</code> after the agent finished: <b>2 files changed, 30 insertions(+)</b>, both in the approved list. No other file in the working tree was touched (checked with <code>git status</code>).</p>
+<div class="lbl">Agent's diff (evidence/agent-diff.diff)</div>
+<pre><span class="dim">diff --git a/python/src/payments/gateway.py b/python/src/payments/gateway.py</span>
+<span class="dim">index a8efe92..61fa72b 100644</span>
+<span class="dim">--- a/python/src/payments/gateway.py</span>
+<span class="dim">+++ b/python/src/payments/gateway.py</span>
+<span class="dim">@@ -54,6 +54,10 @@ def gateway_refund(charge_id: str, amount: Decimal, currency: str) -&gt; dict:</span>
+     """Refund part or all of a charge. Fees are not returned to us."""
+     if not charge_id:
+         raise UpstreamError("refund needs a charge id")
+<span class="ok">+    if Decimal(amount) &lt;= 0:</span>
+<span class="ok">+        raise ValidationError("refund amount must be positive", context={"amount": str(amount)})</span>
+<span class="ok">+    if currency.upper() not in SUPPORTED_CURRENCIES:</span>
+<span class="ok">+        raise ValidationError("unsupported currency", context={"currency": currency.upper()})</span>
+     return {
+         "charge_id": charge_id,
+         "amount": str(money_round(amount)),
+<span class="dim">diff --git a/python/tests/test_payments.py b/python/tests/test_payments.py</span>
+<span class="dim">index 468daef..2f75dc8 100644</span>
+<span class="dim">--- a/python/tests/test_payments.py</span>
+<span class="dim">+++ b/python/tests/test_payments.py</span>
+<span class="dim">@@ -53,6 +53,32 @@ def test_refund_needs_a_charge_id():</span>
+         gateway_refund("", Decimal("10.00"), "GBP")
+ 
+ 
+<span class="ok">+def test_refund_rejects_a_zero_amount():</span>
+<span class="ok">+    with pytest.raises(ValidationError):</span>
+<span class="ok">+        gateway_refund("ch_1", Decimal("0"), "GBP")</span>
+<span class="ok">+</span>
+<span class="ok">+</span>
+<span class="ok">+def test_refund_rejects_a_negative_amount():</span>
+<span class="ok">+    with pytest.raises(ValidationError):</span>
+<span class="ok">+        gateway_refund("ch_1", Decimal("-5.00"), "GBP")</span>
+<span class="ok">+</span>
+<span class="ok">+</span>
+<span class="ok">+def test_refund_rejects_an_unsupported_currency():</span>
+<span class="ok">+    with pytest.raises(ValidationError):</span>
+<span class="ok">+        gateway_refund("ch_1", Decimal("10.00"), "JPY")</span>
+<span class="ok">+</span>
+<span class="ok">+</span>
+<span class="ok">+def test_refund_accepts_a_lower_case_currency_code():</span>
+<span class="ok">+    refund = gateway_refund("ch_1", Decimal("10.00"), "gbp")</span>
+<span class="ok">+    assert refund["currency"] == "GBP"</span>
+<span class="ok">+    assert refund["status"] == "refunded"</span>
+<span class="ok">+</span>
+<span class="ok">+</span>
+<span class="ok">+def test_refund_checks_the_charge_id_before_the_amount():</span>
+<span class="ok">+    with pytest.raises(UpstreamError):</span>
+<span class="ok">+        gateway_refund("", Decimal("-1"), "JPY")</span>
+<span class="ok">+</span>
+<span class="ok">+</span>
+ def test_settlement_matches_when_the_net_agrees():
+     result = reconcile_settlement(
+         {"id": "s1", "currency": "GBP", "gross": "100.00", "net": "98.35"}</pre>
+<figure><img src="screenshots/02-diff.png"><figcaption>02-diff.png: the full diff as the agent reported it after "approved".</figcaption></figure>
+
+<h2>6. Verification: the agent's own and mine</h2>
+<h3>What the agent ran</h3>
+<figure><img src="screenshots/03-tests.png"><figcaption>03-tests.png: the agent's test output. It shows "17 passed" for test_payments.py, but the full-suite run shows only dots, with no summary line in view.</figcaption></figure>
+<p>The agent reported: "The full suite printed 63 dots and exited with code 0, so all 63 passed." That is an <b>inference from counting dots</b>, not a reported result, so I didn't take it on trust.</p>
+<h3>What I checked independently</h3>
+<table>
+  <tr><th style="width:34%">Check</th><th style="width:15%">Result</th><th>Detail</th></tr>
+  <tr><td>Full suite, run myself (verbose)</td><td class="v-ok">63 passed</td><td>Matches the agent's claim. All 7 refund tests are listed by name (evidence/pytest-independent-run.txt).</td></tr>
+  <tr><td>Agent's claim that "<code>-v</code> didn't take effect"</td><td class="v-ok">True, and explained</td><td><code>python/pyproject.toml</code> sets <code>addopts = "-q"</code>, which cancels a single <code>-v</code>. I ran with <code>-o addopts=""</code> to get per-test lines.</td></tr>
+  <tr><td>Line-by-line diff review</td><td class="v-ok">Pass</td><td>Messages, context keys and order match the spec exactly. The return dict and signature are unchanged. No <code>float</code>. No line over 100 characters (checked with awk).</td></tr>
+  <tr><td>Files touched</td><td class="v-ok">Pass</td><td>Only <code>gateway.py</code> and <code>test_payments.py</code>.</td></tr>
+  <tr><td>Mutation M1: remove the amount check</td><td class="v-ok">Caught</td><td>The zero-amount and negative-amount tests fail.</td></tr>
+  <tr><td>Mutation M2: remove the currency check</td><td class="v-ok">Caught</td><td>The unsupported-currency test fails.</td></tr>
+  <tr><td>Mutation M3: weaken <code>&lt;= 0</code> to <code>&lt; 0</code></td><td class="v-ok">Caught</td><td>The zero-amount test fails.</td></tr>
+  <tr><td>Mutation M4: swap the amount and currency checks</td><td class="v-bad">NOT caught</td><td><b>All 63 tests still passed.</b> The instruction specifies the order (amount before currency), but no test enforces it. The agent had flagged this itself under "Noticed, not changed". See §7.</td></tr>
+  <tr><td>Agent's guess: "<code>js/</code> probably has the same gap"</td><td class="v-ok">Confirmed</td><td><code>gatewayRefund</code> in <code>js/src/payments/gateway.js</code> checks only <code>chargeId</code>. Left as a follow-up, per the non-goals.</td></tr>
+</table>
+<pre>MUTATION CHECKS on gateway_refund (each mutation applied alone, then reverted)
+== M1: amount check removed
+FAILED tests/test_payments.py::test_refund_rejects_a_zero_amount
+FAILED tests/test_payments.py::test_refund_rejects_a_negative_amount
+2 failed, 61 passed in 3.62s
+== M2: currency check removed
+FAILED tests/test_payments.py::test_refund_rejects_an_unsupported_currency
+1 failed, 62 passed in 3.43s
+== M3: &lt;= 0 weakened to &lt; 0 (zero allowed)
+FAILED tests/test_payments.py::test_refund_rejects_a_zero_amount
+1 failed, 62 passed in 3.40s
+== M4: amount and currency checks swapped (currency checked first)
+63 passed in 2.78s
+
+== M4 re-run after adding test_refund_checks_the_amount_before_the_currency (by hand)
+FAILED tests/test_payments.py::test_refund_checks_the_amount_before_the_currency
+1 failed, 63 passed in 3.29s</pre>
+
+<h2>7. Where I intervened, and where I took over</h2>
+<ul>
+  <li><b>Before execution:</b> no intervention was needed. The plan stayed within the two files and included verification.
+  I <b>would have</b> intervened if it had proposed editing <code>gateway_charge</code> or <code>gateway_fee</code> to share a new helper (a natural "tidy-up" the instruction forbids). The same goes for touching <code>js/</code>, or skipping the full-suite run.</li>
+  <li><b>During execution:</b> the edits matched the approved plan exactly, so I didn't need to stop it.</li>
+  <li><b>After execution (where I took over):</b> mutation M4 showed the check order was untested. Rather than send the agent another round, I wrote the missing test myself:
+<pre><span class="ok">+def test_refund_checks_the_amount_before_the_currency():
++    with pytest.raises(ValidationError, match="refund amount must be positive"):
++        gateway_refund("ch_1", Decimal("0"), "JPY")</span></pre>
+  Both checks raise <code>ValidationError</code>, so the test pins the <b>message</b> to prove which check fired. I re-ran M4: this test now fails under the swap, as it should. With the real code back in place the suite is <b>64 passed</b> (evidence/pytest-final.txt).</li>
+  <li><b>Process note:</b> I asked for a fresh agent conversation, but the agent ran inside the existing Week 3 conversation. So its plan may have drawn on earlier context. It didn't widen scope because of that.</li>
+</ul>
+
+<h2>8. Decision: accepted with one change</h2>
+<table>
+  <tr><th style="width:34%">Item</th><th style="width:15%">Decision</th><th>Reason</th></tr>
+  <tr><td><code>gateway.py</code>: the two new checks</td><td class="v-ok">Accepted</td><td>Exactly as specified, verified by diff reading and mutations M1–M3.</td></tr>
+  <tr><td>5 agent tests</td><td class="v-ok">Accepted</td><td>Each one fails when its behaviour is broken.</td></tr>
+  <tr><td>Check-order coverage</td><td class="v-part">Changed</td><td>I added 1 test by hand after mutation M4 survived.</td></tr>
+  <tr><td>Agent's "Noticed, not changed" list</td><td>Deferred</td><td>Refund larger than the charge (needs the charge amount), the JS port gap, and dicts vs. models. All are out of scope and left as follow-ups.</td></tr>
+</table>
+<div class="box"><b>Nothing merged unread.</b>
+<ul style="margin-top:1.5mm">
+  <li>The change is committed on <code>week4-agent</code> and opened for review as a pull request into <code>week3-refactor</code>, so the PR shows only Week 4's diff.</li>
+  <li>Both files in the final diff (evidence/final-diff.diff) were read line by line before the commit.</li>
+  <li>Nothing has been merged into <code>main</code>.</li>
+</ul></div>
+
+<h2>9. Reflection: what agent mode saved, and what it cost to review</h2>
+<p><b>What it saved:</b></p>
+<ul>
+  <li>The agent found the right function and the existing test style, wrote all four lines of validation and five well-named tests, ran both test commands and showed the diff, in one approval round.</li>
+  <li>It also volunteered useful observations, including the exact gap I later confirmed (check order) and the JS port.</li>
+  <li>Writing and running all of that by hand would have taken me longer than reading it.</li>
+</ul>
+<p><b>The review burden it created:</b></p>
+<ul>
+  <li><b>The instruction.</b> It needed the target files, the exact messages, the check order, the non-goals and a plan-first rule. Writing it took about as long as the code change itself.</li>
+  <li><b>The plan review.</b> I checked every file it read or wanted to change, and re-checked its baseline test count.</li>
+  <li><b>Its reports.</b> It said "63 passed" based on counting dots, so I re-ran the suite myself.</li>
+  <li><b>The mutation checks.</b> Passing tests weren't enough: one of the four mutations survived the agent's own tests.</li>
+</ul>
+<p><b>What I'll do next time.</b> Agent mode moves the work from <i>typing</i> to <i>specifying and checking</i>. It pays off when the task is bounded and the verification is something I can run myself. Next time I will ask for a test for every ordering or edge rule I put in the instruction.</p>
+
+</body>
+</html>

@@ -54,6 +54,10 @@ def gateway_refund(charge_id: str, amount: Decimal, currency: str) -> dict:
     """Refund part or all of a charge. Fees are not returned to us."""
     if not charge_id:
         raise UpstreamError("refund needs a charge id")
+    if Decimal(amount) <= 0:
+        raise ValidationError("refund amount must be positive", context={"amount": str(amount)})
+    if currency.upper() not in SUPPORTED_CURRENCIES:
+        raise ValidationError("unsupported currency", context={"currency": currency.upper()})
     return {
         "charge_id": charge_id,
         "amount": str(money_round(amount)),

@@ -1,0 +1,17 @@
+MUTATION CHECKS on gateway_refund (each mutation applied alone, then reverted)
+== M1: amount check removed
+FAILED tests/test_payments.py::test_refund_rejects_a_zero_amount
+FAILED tests/test_payments.py::test_refund_rejects_a_negative_amount
+2 failed, 61 passed in 3.62s
+== M2: currency check removed
+FAILED tests/test_payments.py::test_refund_rejects_an_unsupported_currency
+1 failed, 62 passed in 3.43s
+== M3: <= 0 weakened to < 0 (zero allowed)
+FAILED tests/test_payments.py::test_refund_rejects_a_zero_amount
+1 failed, 62 passed in 3.40s
+== M4: amount and currency checks swapped (currency checked first)
+63 passed in 2.78s
+
+== M4 re-run after adding test_refund_checks_the_amount_before_the_currency (by hand)
+FAILED tests/test_payments.py::test_refund_checks_the_amount_before_the_currency
+1 failed, 63 passed in 3.29s

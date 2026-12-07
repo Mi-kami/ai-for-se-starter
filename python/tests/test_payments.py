@@ -53,6 +53,37 @@ def test_refund_needs_a_charge_id():
         gateway_refund("", Decimal("10.00"), "GBP")
 
 
+def test_refund_rejects_a_zero_amount():
+    with pytest.raises(ValidationError):
+        gateway_refund("ch_1", Decimal("0"), "GBP")
+
+
+def test_refund_rejects_a_negative_amount():
+    with pytest.raises(ValidationError):
+        gateway_refund("ch_1", Decimal("-5.00"), "GBP")
+
+
+def test_refund_rejects_an_unsupported_currency():
+    with pytest.raises(ValidationError):
+        gateway_refund("ch_1", Decimal("10.00"), "JPY")
+
+
+def test_refund_accepts_a_lower_case_currency_code():
+    refund = gateway_refund("ch_1", Decimal("10.00"), "gbp")
+    assert refund["currency"] == "GBP"
+    assert refund["status"] == "refunded"
+
+
+def test_refund_checks_the_charge_id_before_the_amount():
+    with pytest.raises(UpstreamError):
+        gateway_refund("", Decimal("-1"), "JPY")
+
+
+def test_refund_checks_the_amount_before_the_currency():
+    with pytest.raises(ValidationError, match="refund amount must be positive"):
+        gateway_refund("ch_1", Decimal("0"), "JPY")
+
+
 def test_settlement_matches_when_the_net_agrees():
     result = reconcile_settlement(
         {"id": "s1", "currency": "GBP", "gross": "100.00", "net": "98.35"}
